@@ -16,6 +16,15 @@ Redirect URLs**. Email confirmation follows your project's Supabase Auth
 settings; when confirmation is required, the app asks the user to check their
 email.
 
+## GitHub Actions keep-alive
+
+Run `supabase/migrations/20261130112000_create_notes.sql` once in the Supabase
+SQL Editor. It creates the notes table with row-level security; the workflow's
+anonymous query can check the table but cannot read users' notes.
+
+Add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` as GitHub Actions repository
+secrets. Then run **Actions → Supabase keep-alive → Run workflow** to verify it.
+
 ## Run locally
 
 Start the backend from the `backend` directory:
