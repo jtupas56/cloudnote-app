@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { User } from '@supabase/supabase-js'
-import './App.css'
 import { supabase } from './lib/supabase'
 
 type AuthMode = 'sign-in' | 'sign-up'
+type Theme = 'light' | 'dark'
 type BackendAccount = { id: string; email: string | null }
 
 function errorMessage(error: unknown, fallback: string) {
@@ -32,6 +32,9 @@ function responseDetail(value: unknown) {
 }
 
 function App() {
+  const [theme, setTheme] = useState<Theme>(() =>
+    window.localStorage.getItem('cloudnote-theme') === 'dark' ? 'dark' : 'light',
+  )
   const [user, setUser] = useState<User | null>(null)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -43,6 +46,10 @@ function App() {
   const [backendAccount, setBackendAccount] = useState<BackendAccount | null>(null)
   const [backendError, setBackendError] = useState<string | null>(null)
   const [checkingBackend, setCheckingBackend] = useState(false)
+
+  useEffect(() => {
+    window.localStorage.setItem('cloudnote-theme', theme)
+  }, [theme])
 
   useEffect(() => {
     if (!supabase) {
@@ -160,132 +167,188 @@ function App() {
   }
 
   return (
-    <main className="app">
-      <p className="eyebrow">Cloudnote</p>
-      <p className="description">
-        {user
-          ? 'Your account is ready.'
-          : 'Sign in or create an account with your email and password.'}
-      </p>
-
-      {!supabase ? (
-        <section className="status error-message" role="alert">
-          Supabase is not configured. Add VITE_SUPABASE_URL and
-          VITE_SUPABASE_PUBLISHABLE_KEY to frontend/.env.local, then restart
-          the frontend.
-        </section>
-      ) : initializing ? (
-        <section className="status" aria-live="polite">
-          <p>Loading your account…</p>
-        </section>
-      ) : user ? (
-        <section className="status account-panel" aria-live="polite">
-          <p className="account-email">{user.email}</p>
-          <button
-            className="submit-button"
-            type="button"
-            onClick={() => void verifyBackendAccount()}
-            disabled={checkingBackend}
-          >
-            {checkingBackend ? 'Checking backend…' : 'Test FastAPI account lookup'}
-          </button>
-          {backendAccount && (
-            <p className="success-message" role="status">
-              FastAPI verified: {backendAccount.email} (ID: {backendAccount.id})
-            </p>
-          )}
-          {backendError && (
-            <p className="error-message" role="alert">
-              {backendError}
-            </p>
-          )}
-          <button
-            className="submit-button"
-            type="button"
-            onClick={() => void handleSignOut()}
-            disabled={loading}
-          >
-            {loading ? 'Signing out…' : 'Sign out'}
-          </button>
-        </section>
-      ) : (
-        <section className="auth-panel">
-          <div className="mode-switch" aria-label="Authentication mode">
-            <button
-              className={mode === 'sign-in' ? 'mode-button active' : 'mode-button'}
-              type="button"
-              onClick={() => changeMode('sign-in')}
-              aria-pressed={mode === 'sign-in'}
-            >
-              Sign in
-            </button>
-            <button
-              className={mode === 'sign-up' ? 'mode-button active' : 'mode-button'}
-              type="button"
-              onClick={() => changeMode('sign-up')}
-              aria-pressed={mode === 'sign-up'}
-            >
-              Create account
-            </button>
+    <main
+      className="container-fluid d-flex min-vh-100 align-items-center justify-content-center bg-2 py-4"
+      data-bs-theme={theme}
+    >
+      <div className="w-100 px-3" style={{ maxWidth: '26rem' }}>
+        <header className="mb-4 d-flex align-items-center justify-content-between">
+          <div>
+            <p className="mb-0 fs-5 fw-bold">Cloudnote</p>
+            <p className="mb-0 small fg-secondary">A quieter place for your thoughts</p>
           </div>
+          <button
+            className="btn btn-outline theme-secondary btn-sm rounded-pill"
+            type="button"
+            onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
+            aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+            aria-pressed={theme === 'dark'}
+          >
+            <span aria-hidden="true">{theme === 'light' ? '☾' : '☀'}</span>
+            {' '}
+            {theme === 'light' ? 'Dark' : 'Light'}
+          </button>
+        </header>
 
-          <form className="auth-form" onSubmit={(event) => void handleSubmit(event)}>
-            <label htmlFor="email">Email</label>
-            <input
-              autoComplete="email"
-              id="email"
-              name="email"
-              onChange={(event) => setEmail(event.target.value)}
-              required
-              type="email"
-              value={email}
-            />
-
-            <label htmlFor="password">Password</label>
-            <input
-              autoComplete={mode === 'sign-up' ? 'new-password' : 'current-password'}
-              id="password"
-              name="password"
-              onChange={(event) => setPassword(event.target.value)}
-              required
-              type="password"
-              value={password}
-            />
-
-            {error && (
-              <p className="form-message error-message" role="alert">
-                {error}
+        {!supabase ? (
+          <div className="alert theme-danger" role="alert">
+            Supabase is not configured. Add VITE_SUPABASE_URL and
+            VITE_SUPABASE_PUBLISHABLE_KEY to frontend/.env.local, then restart
+            the frontend.
+          </div>
+        ) : initializing ? (
+          <div className="card border-0 rounded-4 shadow" aria-live="polite">
+            <div className="card-body p-4">Loading your account…</div>
+          </div>
+        ) : user ? (
+          <section className="card border-0 rounded-4 shadow" aria-live="polite">
+            <div className="card-body d-grid gap-3 p-4">
+              <div>
+                <h1 className="h4 mb-2 fw-bold">Your account is ready</h1>
+                <p className="mb-0 fg-secondary text-break">{user.email}</p>
+              </div>
+              <button
+                className="btn btn-solid theme-primary"
+                type="button"
+                onClick={() => void verifyBackendAccount()}
+                disabled={checkingBackend}
+              >
+                {checkingBackend
+                  ? 'Checking backend…'
+                  : 'Test FastAPI account lookup'}
+              </button>
+              {backendAccount && (
+                <div className="alert theme-success mb-0" role="status">
+                  FastAPI verified: {backendAccount.email} (ID:{' '}
+                  {backendAccount.id})
+                </div>
+              )}
+              {backendError && (
+                <div className="alert theme-danger mb-0" role="alert">
+                  {backendError}
+                </div>
+              )}
+              <button
+                className="btn btn-outline theme-secondary"
+                type="button"
+                onClick={() => void handleSignOut()}
+                disabled={loading}
+              >
+                {loading ? 'Signing out…' : 'Sign out'}
+              </button>
+            </div>
+          </section>
+        ) : (
+          <section className="card border-0 rounded-4 shadow">
+            <div className="card-body p-4">
+              <h1 className="h3 mb-2 fw-bold">
+                {mode === 'sign-in' ? 'Welcome back' : 'Create your account'}
+              </h1>
+              <p className="mb-4 fg-secondary">
+                {mode === 'sign-in'
+                  ? 'Sign in to continue to your notes.'
+                  : 'Get started with your personal notes.'}
               </p>
-            )}
-            {notice && (
-              <p className="form-message success-message" role="status">
-                {notice}
+              <div
+                className="btn-group w-100"
+                role="group"
+                aria-label="Authentication mode"
+              >
+                <button
+                  className={`btn ${mode === 'sign-in' ? 'btn-solid theme-primary' : 'btn-outline theme-primary'}`}
+                  type="button"
+                  onClick={() => changeMode('sign-in')}
+                  aria-pressed={mode === 'sign-in'}
+                >
+                  Sign in
+                </button>
+                <button
+                  className={`btn ${mode === 'sign-up' ? 'btn-solid theme-primary' : 'btn-outline theme-primary'}`}
+                  type="button"
+                  onClick={() => changeMode('sign-up')}
+                  aria-pressed={mode === 'sign-up'}
+                >
+                  Create account
+                </button>
+              </div>
+
+              <form className="mt-4" onSubmit={(event) => void handleSubmit(event)}>
+                <div className="mb-3">
+                  <label className="form-label fw-semibold" htmlFor="email">
+                    Email
+                  </label>
+                  <input
+                    autoComplete="email"
+                    className="form-control"
+                    id="email"
+                    name="email"
+                    onChange={(event) => setEmail(event.target.value)}
+                    required
+                    type="email"
+                    value={email}
+                  />
+                </div>
+
+                <div className="mb-3">
+                  <label className="form-label fw-semibold" htmlFor="password">
+                    Password
+                  </label>
+                  <input
+                    autoComplete={
+                      mode === 'sign-up' ? 'new-password' : 'current-password'
+                    }
+                    className="form-control"
+                    id="password"
+                    name="password"
+                    onChange={(event) => setPassword(event.target.value)}
+                    required
+                    type="password"
+                    value={password}
+                  />
+                </div>
+
+                {error && (
+                  <div className="alert theme-danger" role="alert">
+                    {error}
+                  </div>
+                )}
+                {notice && (
+                  <div className="alert theme-success" role="status">
+                    {notice}
+                  </div>
+                )}
+
+                <button
+                  className="btn btn-solid theme-primary w-100"
+                  type="submit"
+                  disabled={loading}
+                >
+                  {loading
+                    ? 'Please wait…'
+                    : mode === 'sign-up'
+                      ? 'Create account'
+                      : 'Sign in'}
+                </button>
+              </form>
+
+              <p className="mb-0 mt-4 text-center fg-secondary">
+                {mode === 'sign-in'
+                  ? 'New to Cloudnote?'
+                  : 'Already have an account?'}{' '}
+                <button
+                  className="btn btn-text theme-primary p-0 fw-semibold text-decoration-none"
+                  type="button"
+                  onClick={() =>
+                    changeMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')
+                  }
+                >
+                  {mode === 'sign-in' ? 'Create an account' : 'Sign in'}
+                </button>
               </p>
-            )}
-
-            <button className="submit-button" type="submit" disabled={loading}>
-              {loading
-                ? 'Please wait…'
-                : mode === 'sign-up'
-                  ? 'Create account'
-                  : 'Sign in'}
-            </button>
-          </form>
-
-          <p className="mode-prompt">
-            {mode === 'sign-in' ? 'New to Cloudnote?' : 'Already have an account?'}{' '}
-            <button
-              className="text-button"
-              type="button"
-              onClick={() =>
-                changeMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')
-              }
-            >
-              {mode === 'sign-in' ? 'Create an account' : 'Sign in'}
-            </button>
-          </p>
-        </section>
-      )}
+            </div>
+          </section>
+        )}
+      </div>
     </main>
   )
 }
