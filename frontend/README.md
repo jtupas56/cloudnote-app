@@ -18,9 +18,10 @@ email.
 
 ## GitHub Actions keep-alive
 
-Run `supabase/migrations/20261130112000_create_notes.sql` once in the Supabase
-SQL Editor. It creates the notes table with row-level security; the workflow's
-anonymous query can check the table but cannot read users' notes.
+The `public.notes` table must exist with row-level security enabled. The
+backend uses the signed-in user's session token for note access, so policies
+must restrict each user to their own rows. The workflow's anonymous query can
+check that the table exists but cannot read users' notes.
 
 Add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` as GitHub Actions repository
 secrets. Then run **Actions → Supabase keep-alive → Run workflow** to verify it.
