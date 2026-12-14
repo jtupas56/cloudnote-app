@@ -5,11 +5,11 @@ from uuid import UUID
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException, Response, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 load_dotenv(Path(__file__).with_name(".env.local"))
 
-app = FastAPI()
+app = FastAPI(title="Cloudnote API", version="1.0.0")
 
 NOTE_COLUMNS = "id,user_id,title,content"
 
@@ -20,8 +20,13 @@ class AuthAccount(BaseModel):
 
 
 class NoteInput(BaseModel):
-    title: str
-    content: str
+    title: str = Field(max_length=200)
+    content: str = Field(max_length=100_000)
+
+    @field_validator("title")
+    @classmethod
+    def normalize_title(cls, value: str) -> str:
+        return value.strip() or "Untitled note"
 
 
 class Note(NoteInput):
@@ -226,6 +231,11 @@ async def get_auth_account(authorization: str | None = Header(default=None)) -> 
         return AuthAccount.model_validate(response.json())
     except ValueError as error:
         raise HTTPException(502, "Supabase Auth returned an invalid account.") from error
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
 
 
 FRONTEND_DIRECTORY = Path(__file__).with_name("frontend-dist")

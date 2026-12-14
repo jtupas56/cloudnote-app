@@ -148,6 +148,55 @@ def test_notes_require_a_bearer_token(client: TestClient) -> None:
     assert response.headers["www-authenticate"] == "Bearer"
 
 
+def test_health_endpoint_is_public(client: TestClient) -> None:
+    response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
+@pytest.mark.parametrize(
+    ("payload", "error_field"),
+    [
+        ({"title": "x" * 201, "content": "Note body"}, "title"),
+        ({"title": "Test note", "content": "x" * 100_001}, "content"),
+    ],
+)
+def test_create_note_rejects_invalid_lengths(
+    client: TestClient,
+    payload: dict[str, str],
+    error_field: str,
+) -> None:
+    response = client.post(
+        "/notes",
+        headers={"Authorization": "Bearer user-session-token"},
+        json=payload,
+    )
+
+    assert response.status_code == 422
+    assert any(error["loc"][-1] == error_field for error in response.json()["detail"])
+
+
+def test_create_note_normalizes_an_empty_title(client: TestClient) -> None:
+    FakeAsyncClient.response = FakeResponse(
+        201,
+        [{**NOTE_ROW, "title": "Untitled note"}],
+    )
+
+    response = client.post(
+        "/notes",
+        headers={"Authorization": "Bearer user-session-token"},
+        json={"title": "  ", "content": "Note body"},
+    )
+
+    assert response.status_code == 201
+    assert FakeAsyncClient.request_kwargs is not None
+    assert FakeAsyncClient.request_kwargs["json"] == {
+        "title": "Untitled note",
+        "content": "Note body",
+    }
+
+
 def test_database_error_message_is_reported_to_client(client: TestClient) -> None:
     FakeAsyncClient.response = FakeResponse(
         400,

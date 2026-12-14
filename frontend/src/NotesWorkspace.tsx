@@ -501,6 +501,7 @@ function NotesWorkspace({
                 <textarea
                   aria-label="Note content"
                   className="form-control border-0 shadow-none bg-transparent px-0 flex-grow-1"
+                  maxLength={100_000}
                   onChange={(event) => {
                     const nextContent = event.target.value
                     setContent(nextContent)
@@ -538,6 +539,7 @@ function NotesWorkspace({
                 <textarea
                   aria-label="Note content"
                   className="form-control border-0 shadow-none bg-transparent px-0 flex-grow-1"
+                  maxLength={100_000}
                   onChange={(event) => {
                     const nextContent = event.target.value
                     setDraftContent(nextContent)
