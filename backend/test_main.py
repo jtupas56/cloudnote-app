@@ -9,14 +9,11 @@ import main
 
 NOTE_ID = UUID("87c51023-7815-4e2c-85b2-9802e0f47443")
 USER_ID = UUID("633754d1-6dde-40de-bda2-53287810e7aa")
-TIMESTAMP = "2026-12-11T00:00:00Z"
 NOTE_ROW = {
     "id": str(NOTE_ID),
     "user_id": str(USER_ID),
     "title": "Test note",
     "content": "Note body",
-    "created_at": TIMESTAMP,
-    "updated_at": TIMESTAMP,
 }
 
 
@@ -84,7 +81,7 @@ def test_create_note_sends_session_token_and_returns_note(client: TestClient) ->
     }
 
 
-def test_list_notes_orders_by_updated_time(client: TestClient) -> None:
+def test_list_notes_requests_note_fields(client: TestClient) -> None:
     FakeAsyncClient.response = FakeResponse(200, [NOTE_ROW])
 
     response = client.get("/notes", headers={"Authorization": "Bearer session"})
@@ -94,7 +91,6 @@ def test_list_notes_orders_by_updated_time(client: TestClient) -> None:
     assert FakeAsyncClient.request_kwargs is not None
     assert FakeAsyncClient.request_kwargs["params"] == {
         "select": main.NOTE_COLUMNS,
-        "order": "updated_at.desc",
     }
 
 
@@ -132,7 +128,6 @@ def test_update_missing_note_returns_not_found(client: TestClient) -> None:
     assert isinstance(payload, dict)
     assert payload["title"] == "Updated"
     assert payload["content"] == "Updated body"
-    assert isinstance(payload["updated_at"], str)
 
 
 def test_delete_note_returns_no_content(client: TestClient) -> None:
@@ -153,7 +148,21 @@ def test_notes_require_a_bearer_token(client: TestClient) -> None:
     assert response.headers["www-authenticate"] == "Bearer"
 
 
-def test_supabase_notes_table_is_reachable() -> None:
+def test_database_error_message_is_reported_to_client(client: TestClient) -> None:
+    FakeAsyncClient.response = FakeResponse(
+        400,
+        {"code": "42703", "message": "column notes.user_id does not exist"},
+    )
+
+    response = client.get("/notes", headers={"Authorization": "Bearer session"})
+
+    assert response.status_code == 502
+    assert response.json()["detail"] == (
+        "Supabase Database error (42703): column notes.user_id does not exist"
+    )
+
+
+def test_supabase_notes_schema_is_ready() -> None:
     try:
         url, key = main.supabase_config()
     except main.HTTPException as error:
@@ -162,11 +171,14 @@ def test_supabase_notes_table_is_reachable() -> None:
     with httpx.Client(timeout=10) as database:
         response = database.get(
             f"{url}/rest/v1/notes",
-            params={"select": "id", "limit": "1"},
+            params={
+                "select": "id,user_id,title,content",
+                "limit": "0",
+            },
             headers={"apikey": key, "Accept": "application/json"},
         )
 
     assert response.status_code == 200, (
-        "Supabase notes table is not reachable with the configured publishable key."
+        "The Supabase notes table needs id, user_id, title, and content columns."
     )
     assert isinstance(response.json(), list)

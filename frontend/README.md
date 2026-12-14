@@ -21,7 +21,14 @@ email.
 The `public.notes` table must exist with row-level security enabled. The
 backend uses the signed-in user's session token for note access, so policies
 must restrict each user to their own rows. The workflow's anonymous query can
-check that the table exists but cannot read users' notes.
+check that the table exists but cannot read users' notes. If your table only
+has `id`, `title`, and `content`, add the `user_id` ownership column and
+owner-only RLS policies in the Supabase SQL Editor before using the app.
+
+After signing in, the app lists notes in the left sidebar. **New note** creates
+a blank note; when the account has no notes, typing in the editor creates its
+first note automatically. Title and content edits auto-save through the FastAPI
+backend, and the sidebar delete button removes notes.
 
 Add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` as GitHub Actions repository
 secrets. Then run **Actions → Supabase keep-alive → Run workflow** to verify it.
@@ -41,5 +48,24 @@ npm run dev
 ```
 
 Open the frontend URL printed by Vite. The Vite development server forwards
-requests to `/api` to the FastAPI server at `http://127.0.0.1:8000`, where the
-backend's `/` route provides the response.
+requests for `/notes` and `/auth` to the FastAPI server at
+`http://127.0.0.1:8000`.
+
+## Tests
+
+Run backend tests from `backend` with `uv run pytest -q`, and frontend unit
+tests from `frontend` with `npm test`. Run the Playwright browser smoke test
+with `npm run test:e2e`; install its browser once with
+`npx playwright install chromium`. The E2E smoke test uses placeholder Supabase
+settings and does not sign in or change database data.
+
+## Deployment
+
+The GitHub Actions workflow runs tests on pushes and pull requests. A push to
+`main` deploys the frontend and backend together to FastAPI Cloud after CI
+passes. Configure the repository secrets `FASTAPI_CLOUD_TOKEN`,
+`FASTAPI_CLOUD_APP_ID`, `SUPABASE_URL`, and `SUPABASE_PUBLISHABLE_KEY`.
+Set the repository Actions variable `FASTAPI_CLOUD_DEPLOY_ENABLED` to `true`
+to enable deployments after the app and secrets are configured.
+Configure `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` as runtime secrets in
+the FastAPI Cloud app as well.

@@ -1,5 +1,4 @@
 import os
-from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID
 
@@ -12,7 +11,7 @@ load_dotenv(Path(__file__).with_name(".env.local"))
 
 app = FastAPI()
 
-NOTE_COLUMNS = "id,user_id,title,content,created_at,updated_at"
+NOTE_COLUMNS = "id,user_id,title,content"
 
 
 class AuthAccount(BaseModel):
@@ -28,8 +27,6 @@ class NoteInput(BaseModel):
 class Note(NoteInput):
     id: UUID
     user_id: UUID
-    created_at: datetime
-    updated_at: datetime
 
 
 def require_bearer_token(authorization: str | None) -> str:
@@ -100,6 +97,13 @@ async def notes_request(
                 503,
                 "The notes table is missing from Supabase. Create it before using notes.",
             )
+        if isinstance(detail, dict) and isinstance(detail.get("message"), str):
+            code = detail.get("code")
+            code_label = f" ({code})" if isinstance(code, str) else ""
+            raise HTTPException(
+                502,
+                f"Supabase Database error{code_label}: {detail['message']}",
+            )
         raise HTTPException(
             502, f"Supabase Database returned status {response.status_code}."
         )
@@ -126,7 +130,6 @@ def note_row(value: object) -> Note:
     return rows[0]
 
 
-@app.get("/")
 def health_check() -> dict[str, str]:
     return {"message": "Cloudnote API is running"}
 
@@ -150,7 +153,7 @@ async def list_notes(authorization: str | None = Header(default=None)) -> list[N
     result = await notes_request(
         "GET",
         authorization,
-        params={"select": NOTE_COLUMNS, "order": "updated_at.desc"},
+        params={"select": NOTE_COLUMNS},
     )
     return note_rows(result)
 
@@ -177,7 +180,7 @@ async def update_note(
         "PATCH",
         authorization,
         params={"select": NOTE_COLUMNS, "id": f"eq.{note_id}"},
-        payload={**note.model_dump(), "updated_at": datetime.now(UTC).isoformat()},
+        payload=note.model_dump(),
         prefer="return=representation",
     )
     return note_row(result)
@@ -223,3 +226,10 @@ async def get_auth_account(authorization: str | None = Header(default=None)) -> 
         return AuthAccount.model_validate(response.json())
     except ValueError as error:
         raise HTTPException(502, "Supabase Auth returned an invalid account.") from error
+
+
+FRONTEND_DIRECTORY = Path(__file__).with_name("frontend-dist")
+if FRONTEND_DIRECTORY.is_dir():
+    app.frontend("/", directory=str(FRONTEND_DIRECTORY))
+else:
+    app.add_api_route("/", health_check, methods=["GET"])

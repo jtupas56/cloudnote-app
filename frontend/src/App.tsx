@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
+import NotesWorkspace from './NotesWorkspace'
+import type { BackendAccount, Theme } from './NotesWorkspace'
 
 type AuthMode = 'sign-in' | 'sign-up'
-type Theme = 'light' | 'dark'
-type BackendAccount = { id: string; email: string | null }
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback
@@ -145,7 +145,7 @@ function App() {
       const accessToken = data.session?.access_token
       if (!accessToken) throw new Error('Sign in before checking the backend.')
 
-      const response = await fetch('/api/auth/me', {
+      const response = await fetch('/auth/me', {
         headers: { Authorization: `Bearer ${accessToken}` },
       })
       const result: unknown = await response.json()
@@ -164,6 +164,23 @@ function App() {
     setMode(nextMode)
     setError(null)
     setNotice(null)
+  }
+
+  if (supabase && !initializing && user) {
+    return (
+      <NotesWorkspace
+        user={user}
+        theme={theme}
+        authError={error}
+        backendAccount={backendAccount}
+        backendError={backendError}
+        checkingBackend={checkingBackend}
+        signOutLoading={loading}
+        onToggleTheme={() => setTheme(theme === 'light' ? 'dark' : 'light')}
+        onVerifyBackendAccount={() => void verifyBackendAccount()}
+        onSignOut={() => void handleSignOut()}
+      />
+    )
   }
 
   return (
@@ -200,44 +217,6 @@ function App() {
           <div className="card border-0 rounded-4 shadow" aria-live="polite">
             <div className="card-body p-4">Loading your account…</div>
           </div>
-        ) : user ? (
-          <section className="card border-0 rounded-4 shadow" aria-live="polite">
-            <div className="card-body d-grid gap-3 p-4">
-              <div>
-                <h1 className="h4 mb-2 fw-bold">Your account is ready</h1>
-                <p className="mb-0 fg-secondary text-break">{user.email}</p>
-              </div>
-              <button
-                className="btn btn-solid theme-primary"
-                type="button"
-                onClick={() => void verifyBackendAccount()}
-                disabled={checkingBackend}
-              >
-                {checkingBackend
-                  ? 'Checking backend…'
-                  : 'Test FastAPI account lookup'}
-              </button>
-              {backendAccount && (
-                <div className="alert theme-success mb-0" role="status">
-                  FastAPI verified: {backendAccount.email} (ID:{' '}
-                  {backendAccount.id})
-                </div>
-              )}
-              {backendError && (
-                <div className="alert theme-danger mb-0" role="alert">
-                  {backendError}
-                </div>
-              )}
-              <button
-                className="btn btn-outline theme-secondary"
-                type="button"
-                onClick={() => void handleSignOut()}
-                disabled={loading}
-              >
-                {loading ? 'Signing out…' : 'Sign out'}
-              </button>
-            </div>
-          </section>
         ) : (
           <section className="card border-0 rounded-4 shadow">
             <div className="card-body p-4">
