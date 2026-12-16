@@ -29,6 +29,8 @@ class FakeResponse:
 
 class FakeAsyncClient:
     response: FakeResponse
+    responses: list[FakeResponse] | None = None
+    requests: list[tuple[tuple[object, ...], dict[str, object]]] = []
     request_args: tuple[object, ...] | None = None
     request_kwargs: dict[str, object] | None = None
 
@@ -44,15 +46,31 @@ class FakeAsyncClient:
     async def request(self, *args: object, **kwargs: object) -> FakeResponse:
         type(self).request_args = args
         type(self).request_kwargs = kwargs
+        type(self).requests.append((args, kwargs))
+        if type(self).responses is not None:
+            return type(self).responses.pop(0)
         return type(self).response
 
 
 @pytest.fixture
 def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     monkeypatch.setattr(main, "supabase_config", lambda: ("https://supabase.test", "publishable"))
+    monkeypatch.setattr(main, "supabase_service_role_key", lambda: "service-role")
     monkeypatch.setattr(httpx, "AsyncClient", FakeAsyncClient)
+    FakeAsyncClient.responses = None
+    FakeAsyncClient.requests = []
+    FakeAsyncClient.request_args = None
+    FakeAsyncClient.request_kwargs = None
     with TestClient(main.app) as test_client:
         yield test_client
+
+
+def test_supabase_service_role_key_accepts_secret_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "secret-key")
+
+    assert main.supabase_service_role_key() == "secret-key"
 
 
 def test_create_note_sends_session_token_and_returns_note(client: TestClient) -> None:
@@ -146,6 +164,89 @@ def test_notes_require_a_bearer_token(client: TestClient) -> None:
 
     assert response.status_code == 401
     assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_delete_account_removes_authenticated_users_notes_and_account(
+    client: TestClient,
+) -> None:
+    FakeAsyncClient.responses = [
+        FakeResponse(200, {"id": str(USER_ID)}),
+        FakeResponse(204, None),
+        FakeResponse(200, {"id": str(USER_ID)}),
+    ]
+
+    response = client.delete(
+        "/account",
+        headers={"Authorization": "Bearer user-session-token"},
+    )
+
+    assert response.status_code == 204
+    assert len(FakeAsyncClient.requests) == 3
+    user_request, notes_request, account_request = FakeAsyncClient.requests
+    assert user_request[0] == ("GET", "https://supabase.test/auth/v1/user")
+    assert user_request[1]["headers"] == {
+        "apikey": "publishable",
+        "Authorization": "Bearer user-session-token",
+    }
+    assert notes_request[0] == ("DELETE", "https://supabase.test/rest/v1/notes")
+    assert notes_request[1]["params"] == {"user_id": f"eq.{USER_ID}"}
+    assert notes_request[1]["headers"] == {
+        "apikey": "service-role",
+        "Authorization": "Bearer service-role",
+        "Prefer": "return=minimal",
+    }
+    assert account_request[0] == (
+        "DELETE",
+        f"https://supabase.test/auth/v1/admin/users/{USER_ID}",
+    )
+
+
+def test_delete_account_rejects_invalid_session_without_deleting_data(
+    client: TestClient,
+) -> None:
+    FakeAsyncClient.responses = [FakeResponse(401, {"message": "Invalid token"})]
+
+    response = client.delete(
+        "/account",
+        headers={"Authorization": "Bearer invalid-token"},
+    )
+
+    assert response.status_code == 401
+    assert len(FakeAsyncClient.requests) == 1
+
+
+def test_delete_account_stops_if_notes_cannot_be_deleted(client: TestClient) -> None:
+    FakeAsyncClient.responses = [
+        FakeResponse(200, {"id": str(USER_ID)}),
+        FakeResponse(500, {"message": "Database unavailable"}),
+    ]
+
+    response = client.delete(
+        "/account",
+        headers={"Authorization": "Bearer user-session-token"},
+    )
+
+    assert response.status_code == 502
+    assert "Could not delete account notes" in response.json()["detail"]
+    assert len(FakeAsyncClient.requests) == 2
+
+
+def test_delete_account_reports_partial_failure_if_auth_deletion_fails(
+    client: TestClient,
+) -> None:
+    FakeAsyncClient.responses = [
+        FakeResponse(200, {"id": str(USER_ID)}),
+        FakeResponse(204, None),
+        FakeResponse(500, {"message": "Auth unavailable"}),
+    ]
+
+    response = client.delete(
+        "/account",
+        headers={"Authorization": "Bearer user-session-token"},
+    )
+
+    assert response.status_code == 502
+    assert "Account notes were deleted" in response.json()["detail"]
 
 
 def test_health_endpoint_is_public(client: TestClient) -> None:

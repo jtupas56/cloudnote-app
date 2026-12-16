@@ -112,6 +112,13 @@ function App() {
     }
   }
 
+  async function handleAccountDeleted() {
+    if (!supabase) return
+
+    const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' })
+    if (signOutError) throw signOutError
+  }
+
   function changeMode(nextMode: AuthMode) {
     setMode(nextMode)
     setError(null)
@@ -127,6 +134,7 @@ function App() {
         signOutLoading={loading}
         onToggleTheme={() => setTheme(theme === 'light' ? 'dark' : 'light')}
         onSignOut={() => void handleSignOut()}
+        onAccountDeleted={handleAccountDeleted}
       />
     )
   }

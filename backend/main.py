@@ -48,6 +48,18 @@ def supabase_config() -> tuple[str, str]:
     return url.rstrip("/"), key
 
 
+def supabase_service_role_key() -> str:
+    key = os.getenv("SUPABASE_SECRET_KEY") or os.getenv(
+        "SUPABASE_SERVICE_ROLE_KEY"
+    )
+    if not key:
+        raise HTTPException(
+            503,
+            "Set SUPABASE_SECRET_KEY to enable account deletion.",
+        )
+    return key
+
+
 async def notes_request(
     method: str,
     authorization: str | None,
@@ -200,6 +212,89 @@ async def delete_note(
         raise HTTPException(502, "Supabase Database returned an invalid delete response.")
     if not result:
         raise HTTPException(404, "Note not found.")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@app.delete("/account", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_account(authorization: str | None = Header(default=None)) -> Response:
+    token = require_bearer_token(authorization)
+    url, publishable_key = supabase_config()
+    service_role_key = supabase_service_role_key()
+
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            user_response = await client.request(
+                "GET",
+                f"{url}/auth/v1/user",
+                headers={
+                    "apikey": publishable_key,
+                    "Authorization": f"Bearer {token}",
+                },
+            )
+            if user_response.status_code in (401, 403):
+                raise HTTPException(401, "Supabase rejected the session.")
+            if not user_response.is_success:
+                raise HTTPException(
+                    502,
+                    f"Supabase Auth returned status {user_response.status_code}.",
+                )
+
+            try:
+                user_data = user_response.json()
+                if not isinstance(user_data, dict) or not isinstance(
+                    user_data.get("id"), str
+                ):
+                    raise ValueError("Missing user ID.")
+                user_id = UUID(user_data["id"])
+            except (ValueError, TypeError) as error:
+                raise HTTPException(502, "Supabase Auth returned an invalid user.") from error
+
+            admin_headers = {
+                "apikey": service_role_key,
+                "Authorization": f"Bearer {service_role_key}",
+            }
+            notes_response = await client.request(
+                "DELETE",
+                f"{url}/rest/v1/notes",
+                params={"user_id": f"eq.{user_id}"},
+                headers={**admin_headers, "Prefer": "return=minimal"},
+            )
+            if not notes_response.is_success:
+                if notes_response.status_code in (401, 403):
+                    raise HTTPException(
+                        503,
+                        "Supabase rejected the server service-role key.",
+                    )
+                raise HTTPException(
+                    502,
+                    "Could not delete account notes "
+                    f"(database status {notes_response.status_code}).",
+                )
+
+            delete_response = await client.request(
+                "DELETE",
+                f"{url}/auth/v1/admin/users/{user_id}",
+                headers=admin_headers,
+            )
+            if delete_response.status_code in (401, 403):
+                raise HTTPException(
+                    503,
+                    "Supabase rejected the server service-role key. Account notes were deleted, "
+                    "but the account remains.",
+                )
+            if not delete_response.is_success:
+                raise HTTPException(
+                    502,
+                    "Supabase could not delete the account (Auth status "
+                    f"{delete_response.status_code}). Account notes were deleted.",
+                )
+    except httpx.RequestError as error:
+        raise HTTPException(
+            502,
+            "Could not complete the account deletion request. Check the account and notes "
+            "in Supabase before retrying.",
+        ) from error
+
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

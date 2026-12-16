@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { User } from '@supabase/supabase-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import NotesWorkspace from './NotesWorkspace'
@@ -57,6 +57,7 @@ describe('NotesWorkspace autosave', () => {
         signOutLoading={false}
         onToggleTheme={vi.fn()}
         onSignOut={vi.fn()}
+        onAccountDeleted={vi.fn()}
       />,
     )
 
@@ -113,6 +114,60 @@ describe('NotesWorkspace autosave', () => {
     expect(screen.getByText('All changes saved')).toBeTruthy()
     expect((editor as HTMLTextAreaElement).value).toBe('Latest draft')
   })
+
+  it('prevents signing out while a new note is being created', async () => {
+    let resolveCreate: ((response: Response) => void) | undefined
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        return new Promise<Response>((resolve) => {
+          resolveCreate = resolve
+        })
+      }
+      return Promise.resolve(
+        new Response('[]', {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(
+      <NotesWorkspace
+        user={{ id: 'user-1', email: 'person@example.com' } as User}
+        theme="light"
+        authError={null}
+        signOutLoading={false}
+        onToggleTheme={vi.fn()}
+        onSignOut={vi.fn()}
+        onAccountDeleted={vi.fn()}
+      />,
+    )
+
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Note title' }), {
+      target: { value: 'Pending note' },
+    })
+    await screen.findByText('Creating note…')
+    expect(
+      (screen.getByRole('button', { name: 'Sign out' }) as HTMLButtonElement).disabled,
+    ).toBe(true)
+
+    await act(async () => {
+      resolveCreate?.(
+        new Response(
+          JSON.stringify({
+            id: 'note-2',
+            user_id: 'user-1',
+            title: 'Pending note',
+            content: '',
+          }),
+          { status: 201, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+  })
 })
 
 describe('NotesWorkspace search', () => {
@@ -120,6 +175,86 @@ describe('NotesWorkspace search', () => {
     getSession.mockResolvedValue({
       data: { session: { access_token: 'session-token' } },
       error: null,
+    })
+  })
+
+  describe('NotesWorkspace account deletion', () => {
+    beforeEach(() => {
+      getSession.mockResolvedValue({
+        data: { session: { access_token: 'session-token' } },
+        error: null,
+      })
+      HTMLDialogElement.prototype.showModal = function () {
+        this.open = true
+      }
+      HTMLDialogElement.prototype.close = function () {
+        this.open = false
+        this.dispatchEvent(new Event('close'))
+      }
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    it('requires typing DELETE before account deletion and signs out after success', async () => {
+      const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (input === '/notes') {
+          return Promise.resolve(
+            new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } }),
+          )
+        }
+        if (input === '/account' && init?.method === 'DELETE') {
+          return Promise.resolve(new Response(null, { status: 204 }))
+        }
+        return Promise.reject(new Error(`Unexpected request: ${String(input)}`))
+      })
+      const onAccountDeleted = vi.fn()
+      vi.stubGlobal('fetch', fetchMock)
+
+      render(
+        <NotesWorkspace
+          user={{ id: 'user-1', email: 'person@example.com' } as User}
+          theme="light"
+          authError={null}
+          signOutLoading={false}
+          onToggleTheme={vi.fn()}
+          onSignOut={vi.fn()}
+          onAccountDeleted={onAccountDeleted}
+        />,
+      )
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Delete account' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Delete your account?' })
+      expect(
+        within(dialog).getByText(/permanently deletes your account and all your notes/i),
+      ).toBeTruthy()
+      const confirmationInput = within(dialog).getByLabelText('Type DELETE to confirm')
+      const confirmButton = within(dialog).getByRole('button', { name: 'Delete my account' })
+      expect((confirmButton as HTMLButtonElement).disabled).toBe(true)
+
+      fireEvent.change(confirmationInput, { target: { value: 'delete' } })
+      expect((confirmButton as HTMLButtonElement).disabled).toBe(true)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(onAccountDeleted).not.toHaveBeenCalled()
+
+      fireEvent.change(confirmationInput, { target: { value: 'DELETE' } })
+      expect((confirmButton as HTMLButtonElement).disabled).toBe(false)
+      fireEvent.click(confirmButton)
+
+      await act(async () => {
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(fetchMock.mock.calls[1]?.[0]).toBe('/account')
+      expect(onAccountDeleted).toHaveBeenCalledOnce()
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Delete account' }))
+      const reopenedDialog = await screen.findByRole('dialog', { name: 'Delete your account?' })
+      fireEvent.click(within(reopenedDialog).getByRole('button', { name: 'Cancel' }))
+      expect(fetchMock).toHaveBeenCalledTimes(2)
     })
   })
 
@@ -154,6 +289,7 @@ describe('NotesWorkspace search', () => {
         signOutLoading={false}
         onToggleTheme={vi.fn()}
         onSignOut={vi.fn()}
+        onAccountDeleted={vi.fn()}
       />,
     )
 

@@ -27,6 +27,7 @@ type NotesWorkspaceProps = {
   signOutLoading: boolean
   onToggleTheme: () => void
   onSignOut: () => void
+  onAccountDeleted: () => Promise<void>
 }
 
 function isNote(value: unknown): value is Note {
@@ -83,6 +84,7 @@ function NotesWorkspace({
   signOutLoading,
   onToggleTheme,
   onSignOut,
+  onAccountDeleted,
 }: NotesWorkspaceProps) {
   const [notes, setNotes] = useState<Note[]>([])
   const [searchQuery, setSearchQuery] = useState('')
@@ -96,6 +98,10 @@ function NotesWorkspace({
   const [savingNote, setSavingNote] = useState(false)
   const [updatingNote, setUpdatingNote] = useState(false)
   const [deletingNoteId, setDeletingNoteId] = useState<string | null>(null)
+  const [deletingAccount, setDeletingAccount] = useState(false)
+  const [deleteAccountDialogOpen, setDeleteAccountDialogOpen] = useState(false)
+  const [deleteAccountConfirmation, setDeleteAccountConfirmation] = useState('')
+  const [deleteAccountError, setDeleteAccountError] = useState<string | null>(null)
   const [saveStatus, setSaveStatus] = useState<'saved' | 'pending' | 'saving' | 'error'>('saved')
   const [loadError, setLoadError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -104,6 +110,15 @@ function NotesWorkspace({
   const savePromise = useRef<Promise<boolean> | null>(null)
   const pendingSave = useRef<NoteDraft | null>(null)
   const creatingNote = useRef(false)
+  const deleteAccountDialogRef = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const dialog = deleteAccountDialogRef.current
+    if (!dialog) return
+
+    if (deleteAccountDialogOpen && !dialog.open) dialog.showModal()
+    if (!deleteAccountDialogOpen && dialog.open) dialog.close()
+  }, [deleteAccountDialogOpen])
 
   useEffect(() => {
     let active = true
@@ -353,6 +368,50 @@ function NotesWorkspace({
     onSignOut()
   }
 
+  function openDeleteAccountDialog() {
+    setDeleteAccountConfirmation('')
+    setDeleteAccountError(null)
+    setDeleteAccountDialogOpen(true)
+  }
+
+  function closeDeleteAccountDialog() {
+    if (deletingAccount) return
+    setDeleteAccountDialogOpen(false)
+    setDeleteAccountConfirmation('')
+    setDeleteAccountError(null)
+  }
+
+  async function handleConfirmAccountDeletion() {
+    if (deleteAccountConfirmation !== 'DELETE') return
+    if (!(await flushCurrentNote())) {
+      setDeleteAccountError('Your latest note changes could not be saved. Try again before deleting.')
+      return
+    }
+
+    setActionError(null)
+    setDeleteAccountError(null)
+    setDeletingAccount(true)
+    try {
+      const token = await getAccessToken()
+      const response = await fetch('/account', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!response.ok) {
+        throw new Error(await responseError(response, 'Could not delete your account.'))
+      }
+
+      setDeleteAccountDialogOpen(false)
+      await onAccountDeleted()
+    } catch (error) {
+      setDeleteAccountError(
+        error instanceof Error ? error.message : 'Could not delete your account.',
+      )
+    } finally {
+      setDeletingAccount(false)
+    }
+  }
+
   const selectedNote = notes.find((note) => note.id === selectedNoteId) ?? null
   const normalizedSearch = searchQuery.trim().toLowerCase()
   const visibleNotes = normalizedSearch
@@ -475,17 +534,109 @@ function NotesWorkspace({
             {authError && (
               <p className="account-error" role="alert">{authError}</p>
             )}
-            <ContactDialog placement="sidebar" />
+            <div className="account-actions">
+              <ContactDialog placement="sidebar" />
+              <button
+                className="sign-out-button"
+                type="button"
+                onClick={() => void handleSignOut()}
+                disabled={
+                  signOutLoading ||
+                  savingNote ||
+                  updatingNote ||
+                  deletingNoteId !== null ||
+                  deletingAccount
+                }
+              >
+                {signOutLoading ? 'Signing out…' : 'Sign out'}
+              </button>
+            </div>
             <button
-              className="sign-out-button"
+              className="delete-account-button"
               type="button"
-              onClick={() => void handleSignOut()}
-              disabled={signOutLoading || updatingNote}
+              onClick={openDeleteAccountDialog}
+              disabled={
+                signOutLoading ||
+                savingNote ||
+                updatingNote ||
+                deletingNoteId !== null ||
+                deletingAccount
+              }
             >
-              {signOutLoading ? 'Signing out…' : 'Sign out'}
+              Delete account
             </button>
           </div>
         </aside>
+
+        <dialog
+          aria-labelledby="delete-account-dialog-title"
+          className="contact-dialog delete-account-dialog"
+          onCancel={(event) => {
+            event.preventDefault()
+            closeDeleteAccountDialog()
+          }}
+          onClose={() => setDeleteAccountDialogOpen(false)}
+          ref={deleteAccountDialogRef}
+        >
+          <div className="contact-dialog-heading">
+            <div>
+              <p className="eyebrow">ACCOUNT SETTINGS</p>
+              <h2 id="delete-account-dialog-title">Delete your account?</h2>
+            </div>
+            <button
+              aria-label="Close delete account dialog"
+              className="contact-close"
+              onClick={closeDeleteAccountDialog}
+              type="button"
+              disabled={deletingAccount}
+            >
+              ×
+            </button>
+          </div>
+          <p className="contact-description">
+            This permanently deletes your account and all your notes. This action cannot be undone.
+          </p>
+          <form
+            className="delete-account-form"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void handleConfirmAccountDeletion()
+            }}
+          >
+            <label htmlFor="delete-account-confirmation">
+              Type <strong>DELETE</strong> to confirm
+            </label>
+            <input
+              autoComplete="off"
+              autoFocus
+              className="delete-account-input"
+              id="delete-account-confirmation"
+              onChange={(event) => setDeleteAccountConfirmation(event.target.value)}
+              spellCheck={false}
+              value={deleteAccountConfirmation}
+            />
+            {deleteAccountError && (
+              <p className="delete-account-error" role="alert">{deleteAccountError}</p>
+            )}
+            <div className="delete-account-actions">
+              <button
+                className="delete-account-cancel"
+                disabled={deletingAccount}
+                onClick={closeDeleteAccountDialog}
+                type="button"
+              >
+                Cancel
+              </button>
+              <button
+                className="delete-account-confirm"
+                disabled={deleteAccountConfirmation !== 'DELETE' || deletingAccount}
+                type="submit"
+              >
+                {deletingAccount ? 'Deleting…' : 'Delete my account'}
+              </button>
+            </div>
+          </form>
+        </dialog>
 
         <section className="editor-area">
           <div className="editor-topbar">

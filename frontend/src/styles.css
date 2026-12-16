@@ -472,18 +472,36 @@ button {
 }
 
 .contact-trigger-sidebar {
-  justify-self: start;
+  display: flex;
+  width: 100%;
+  min-height: 37px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
   font-size: 11px;
+  font-weight: 600;
+  transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+}
+
+.contact-trigger-sidebar:hover {
+  border-color: var(--accent);
+  background: var(--surface-muted);
+  color: var(--text);
 }
 
 .contact-dialog {
   width: min(480px, calc(100vw - 32px));
   max-width: 480px;
-  max-height: min(90vh, 720px);
-  padding: 26px;
+  max-height: min(90dvh, 680px);
+  padding: 22px;
   overflow-y: auto;
   border: 1px solid var(--line);
-  border-radius: 17px;
+  border-radius: 19px;
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow);
@@ -501,8 +519,32 @@ button {
   gap: 20px;
 }
 
+.contact-dialog-title {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.contact-dialog-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 15%, var(--line));
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.contact-dialog-icon svg {
+  width: 21px;
+  height: 21px;
+}
+
 .contact-dialog-heading .eyebrow {
-  margin-bottom: 8px;
+  margin-bottom: 4px;
   font-size: 9px;
 }
 
@@ -510,9 +552,9 @@ button {
   margin: 0;
   color: var(--text);
   font-family: 'Manrope', sans-serif;
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 700;
-  letter-spacing: -0.8px;
+  letter-spacing: -0.7px;
 }
 
 .contact-close {
@@ -529,42 +571,60 @@ button {
   font-size: 21px;
 }
 
+.contact-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.contact-close:hover {
+  border-color: var(--accent);
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
 .contact-description {
-  margin: 11px 0 20px;
+  margin: 8px 0 15px;
   color: var(--text-muted);
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .contact-form {
   display: grid;
-  gap: 15px;
+  gap: 11px;
+}
+
+.contact-fields-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
 }
 
 .contact-form label {
   display: grid;
-  gap: 7px;
+  min-width: 0;
+  gap: 6px;
   color: var(--text);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
 }
 
 .contact-form input,
 .contact-form textarea {
   width: 100%;
-  min-height: 42px;
-  padding: 10px 12px;
+  min-height: 40px;
+  padding: 9px 11px;
   border: 1px solid var(--line);
   border-radius: 8px;
   outline: 0;
   background: var(--surface);
   color: var(--text);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 400;
 }
 
 .contact-form textarea {
-  min-height: 104px;
+  min-height: 82px;
   resize: vertical;
   line-height: 1.5;
 }
@@ -577,14 +637,18 @@ button {
 
 .contact-note {
   margin: 0;
+  padding: 8px 10px;
+  border-left: 2px solid var(--accent);
+  border-radius: 0 7px 7px 0;
+  background: var(--surface-muted);
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 10px;
   line-height: 1.5;
 }
 
 .contact-submit {
   display: flex;
-  min-height: 44px;
+  min-height: 42px;
   align-items: center;
   justify-content: center;
   gap: 8px;
@@ -593,12 +657,50 @@ button {
   background: #527b65;
   color: #fff;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .contact-submit:hover {
   background: #426650;
+}
+
+.contact-success {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 18px 0 2px;
+  text-align: center;
+}
+
+.contact-success-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.contact-success h3 {
+  margin: 3px 0 0;
+  color: var(--text);
+  font-family: 'Manrope', sans-serif;
+  font-size: 18px;
+}
+
+.contact-success p {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.contact-success .contact-submit {
+  width: 100%;
 }
 
 .workspace-shell {
@@ -886,6 +988,8 @@ button {
 }
 
 .account-email {
+  min-width: 0;
+  flex: 1;
   overflow: hidden;
   color: var(--text);
   font-size: 11px;
@@ -893,9 +997,115 @@ button {
   white-space: nowrap;
 }
 
+.account-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
 .sign-out-button {
   width: 100%;
   min-height: 37px;
+}
+
+.delete-account-button {
+  min-height: 35px;
+  padding: 0 11px;
+  border: 1px solid rgb(180 75 72 / 35%);
+  border-radius: 8px;
+  background: transparent;
+  color: #b44b48;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.delete-account-button:hover {
+  border-color: #b44b48;
+  background: rgb(180 75 72 / 8%);
+}
+
+.delete-account-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.delete-account-dialog {
+  width: min(440px, calc(100vw - 32px));
+}
+
+.delete-account-form {
+  display: grid;
+  gap: 12px;
+}
+
+.delete-account-form label {
+  color: var(--text);
+  font-size: 12px;
+}
+
+.delete-account-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  outline: 0;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.delete-account-input:focus {
+  border-color: #b44b48;
+  box-shadow: 0 0 0 3px rgb(180 75 72 / 12%);
+}
+
+.delete-account-error {
+  margin: 0;
+  color: #b44b48;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.delete-account-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.delete-account-cancel,
+.delete-account-confirm {
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.delete-account-cancel {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.delete-account-confirm {
+  border-color: #b44b48;
+  background: #b44b48;
+  color: #fff;
+}
+
+.delete-account-confirm:hover:not(:disabled) {
+  border-color: #983d3a;
+  background: #983d3a;
+}
+
+.delete-account-cancel:disabled,
+.delete-account-confirm:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .editor-area {
@@ -1176,11 +1386,14 @@ button {
   }
 
   .account-footer {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 9px 12px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
     margin-top: 10px;
     padding-top: 10px;
+  }
+
+  .account-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .account-identity {
@@ -1193,8 +1406,7 @@ button {
   }
 
   .sign-out-button {
-    width: auto;
-    padding-inline: 14px;
+    width: 100%;
   }
 
   .editor-area {
@@ -1223,6 +1435,39 @@ button {
 }
 
 @media (max-width: 380px) {
+  .contact-dialog {
+    padding: 18px;
+  }
+
+  .contact-dialog-heading {
+    gap: 8px;
+  }
+
+  .contact-dialog-heading h2 {
+    font-size: 20px;
+  }
+
+  .contact-description {
+    margin-bottom: 11px;
+  }
+
+  .contact-fields-row {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+
+  .contact-form {
+    gap: 9px;
+  }
+
+  .contact-form textarea {
+    min-height: 72px;
+  }
+
+  .contact-note {
+    padding: 7px 8px;
+  }
+
   .auth-content {
     padding-inline: 18px;
   }
@@ -1246,6 +1491,53 @@ button {
 
   .workspace-sidebar {
     padding-inline: 13px;
+  }
+}
+
+@media (max-height: 520px) {
+  .contact-dialog {
+    padding: 16px;
+  }
+
+  .contact-dialog-heading {
+    gap: 10px;
+  }
+
+  .contact-dialog-heading .eyebrow {
+    margin-bottom: 4px;
+  }
+
+  .contact-dialog-heading h2 {
+    font-size: 20px;
+  }
+
+  .contact-description {
+    margin: 4px 0 8px;
+  }
+
+  .contact-form {
+    gap: 7px;
+  }
+
+  .contact-form label {
+    gap: 4px;
+  }
+
+  .contact-form input,
+  .contact-form textarea {
+    min-height: 36px;
+  }
+
+  .contact-form textarea {
+    min-height: 64px;
+  }
+
+  .contact-note {
+    padding: 5px 8px;
+  }
+
+  .contact-submit {
+    min-height: 38px;
   }
 }
 

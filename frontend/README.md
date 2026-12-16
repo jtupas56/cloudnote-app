@@ -2,13 +2,9 @@
 
 ## Configure Supabase Auth
 
-The frontend uses Supabase's built-in email and password authentication. Copy
-`.env.example` to `.env.local` and set the project URL and publishable key from
-your Supabase project's API settings:
-
-```bash
-cp .env.example .env.local
-```
+The frontend uses Supabase's built-in email and password authentication.
+Create `frontend/.env.local` and set `VITE_SUPABASE_URL` and
+`VITE_SUPABASE_PUBLISHABLE_KEY` from your Supabase project's API settings.
 
 In the Supabase dashboard, enable the Email provider and add the Vite local URL
 (`http://localhost:5173/**`) under **Authentication → URL Configuration →
@@ -30,9 +26,8 @@ a blank note; when the account has no notes, typing in the editor creates its
 first note automatically. Title and content edits auto-save through the FastAPI
 backend, and the sidebar delete button removes notes.
 
-The Contact link opens a short form that prepares an email draft in the
-visitor's email app. The visitor chooses the recipient and sends the message;
-Cloudnote does not store or send contact submissions.
+The Contact link opens a short form. Submitting it shows an in-page
+confirmation; messages are not delivered or stored.
 
 Add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` as GitHub Actions repository
 secrets. Then run **Actions → Supabase keep-alive → Run workflow** to verify it.
@@ -52,16 +47,28 @@ npm run dev
 ```
 
 Open the frontend URL printed by Vite. The Vite development server forwards
-requests for `/notes` to the FastAPI server at `http://127.0.0.1:8000`.
+requests for `/notes` and `/account` to the FastAPI server at
+`http://127.0.0.1:8000`.
 
 ## Tests
 
-Run backend API integration tests from `backend` with `uv run pytest -q`, and
-frontend unit tests from `frontend` with `npm test`. Run Playwright end-to-end
-tests from `frontend` with `npm run test:e2e`; install its browser once with
-`npx playwright install chromium`. The E2E suite covers the sign-in screen and
-a mocked signed-in note CRUD flow. Its session and API are local test fixtures,
-so it does not require Supabase credentials or change database data.
+Run backend API integration tests from `backend` with `uv run pytest -q`.
+From `frontend`, run unit tests with `npm test`, check the build with
+`npm run build`, and lint with `npm run lint`.
+
+To watch the E2E flow in a browser and generate a report, run these commands
+from `frontend`:
+
+```bash
+npm run test:e2e -- --headed --reporter=html
+npx playwright show-report
+```
+
+Install the browser once if needed with `npx playwright install chromium`.
+The E2E suite covers account creation, sign-in and sign-out, account deletion
+confirmation, note CRUD, and note search using mocked Supabase Auth and API
+responses. It does not create real Supabase accounts, require credentials, or
+change database data.
 
 ## Deployment
 
@@ -72,4 +79,6 @@ passes. Configure the repository secrets `FASTAPI_CLOUD_TOKEN`,
 Set the repository Actions variable `FASTAPI_CLOUD_DEPLOY_ENABLED` to `true`
 to enable deployments after the app and secrets are configured.
 Configure `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` as runtime secrets in
-the FastAPI Cloud app as well.
+the FastAPI Cloud app as well. Add `SUPABASE_SECRET_KEY` as a runtime secret
+there to enable account deletion; do not add it to frontend variables or expose
+it in the browser.
