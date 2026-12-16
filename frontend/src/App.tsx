@@ -77,14 +77,14 @@ function App() {
       const request =
         mode === 'sign-up'
           ? supabase.auth.signUp({
-              email,
-              password,
-              options: { emailRedirectTo: window.location.origin },
-            })
+            email,
+            password,
+            options: { emailRedirectTo: window.location.origin },
+          })
           : supabase.auth.signInWithPassword({
-              email,
-              password,
-            })
+            email,
+            password,
+          })
       const { data, error } = await request
       if (error) throw error
       if (mode === 'sign-up' && !data.session) {
@@ -149,7 +149,7 @@ function App() {
           </a>
           <div className="showcase-copy">
             <span className="eyebrow">YOUR IDEAS, IN ONE PLACE</span>
-            <h1>Capture thoughts.<br />Stay organized.</h1>
+            <h1> thoughts.<br />Stay organized.</h1>
             <p>Keep notes, plans, and reminders together in a private workspace.</p>
           </div>
           <div className="note-preview" aria-hidden="true">
@@ -280,18 +280,18 @@ function App() {
             </form>
 
             <p className="auth-switch-prompt">
-                {mode === 'sign-in'
-                  ? 'New to Cloudnote?'
-                  : 'Already have an account?'}{' '}
-                <button
-                  className="auth-link"
-                  type="button"
-                  onClick={() =>
-                    changeMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')
-                  }
-                >
-                  {mode === 'sign-in' ? 'Create an account' : 'Sign in'}
-                </button>
+              {mode === 'sign-in'
+                ? 'New to Cloudnote?'
+                : 'Already have an account?'}{' '}
+              <button
+                className="auth-link"
+                type="button"
+                onClick={() =>
+                  changeMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')
+                }
+              >
+                {mode === 'sign-in' ? 'Create an account' : 'Sign in'}
+              </button>
             </p>
             <p className="auth-privacy-note">
               <span aria-hidden="true">✦</span> Your notes are private to your account.
