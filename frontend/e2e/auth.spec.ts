@@ -10,3 +10,15 @@ test('opens the sign-in screen and switches to account creation', async ({ page 
     .click()
   await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible()
 })
+
+test('opens the compact contact form without leaving the sign-in screen', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Contact' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'Contact Cloudnote' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByLabel('Your name')).toBeVisible()
+  await expect(dialog.getByLabel('Email address')).toBeVisible()
+  await expect(dialog.getByLabel('Message')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Open email app' })).toBeVisible()
+})

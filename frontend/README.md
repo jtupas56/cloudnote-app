@@ -30,6 +30,10 @@ a blank note; when the account has no notes, typing in the editor creates its
 first note automatically. Title and content edits auto-save through the FastAPI
 backend, and the sidebar delete button removes notes.
 
+The Contact link opens a short form that prepares an email draft in the
+visitor's email app. The visitor chooses the recipient and sends the message;
+Cloudnote does not store or send contact submissions.
+
 Add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` as GitHub Actions repository
 secrets. Then run **Actions → Supabase keep-alive → Run workflow** to verify it.
 
@@ -48,8 +52,7 @@ npm run dev
 ```
 
 Open the frontend URL printed by Vite. The Vite development server forwards
-requests for `/notes` and `/auth` to the FastAPI server at
-`http://127.0.0.1:8000`.
+requests for `/notes` to the FastAPI server at `http://127.0.0.1:8000`.
 
 ## Tests
 

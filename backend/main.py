@@ -14,11 +14,6 @@ app = FastAPI(title="Cloudnote API", version="1.0.0")
 NOTE_COLUMNS = "id,user_id,title,content"
 
 
-class AuthAccount(BaseModel):
-    id: str
-    email: str | None
-
-
 class NoteInput(BaseModel):
     title: str = Field(max_length=200)
     content: str = Field(max_length=100_000)
@@ -206,31 +201,6 @@ async def delete_note(
     if not result:
         raise HTTPException(404, "Note not found.")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-
-@app.get("/auth/me", response_model=AuthAccount)
-async def get_auth_account(authorization: str | None = Header(default=None)) -> AuthAccount:
-    token = require_bearer_token(authorization)
-    url, key = supabase_config()
-
-    try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            response = await client.get(
-                f"{url.rstrip('/')}/auth/v1/user",
-                headers={"apikey": key, "Authorization": f"Bearer {token.strip()}"},
-            )
-    except httpx.RequestError as error:
-        raise HTTPException(502, "Could not connect to Supabase Auth.") from error
-
-    if response.status_code in (401, 403):
-        raise HTTPException(401, "Supabase rejected the session.")
-    if not response.is_success:
-        raise HTTPException(502, f"Supabase Auth returned status {response.status_code}.")
-
-    try:
-        return AuthAccount.model_validate(response.json())
-    except ValueError as error:
-        raise HTTPException(502, "Supabase Auth returned an invalid account.") from error
 
 
 @app.get("/health")

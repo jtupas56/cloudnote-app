@@ -54,12 +54,8 @@ describe('NotesWorkspace autosave', () => {
         user={{ id: 'user-1', email: 'person@example.com' } as User}
         theme="light"
         authError={null}
-        backendAccount={null}
-        backendError={null}
-        checkingBackend={false}
         signOutLoading={false}
         onToggleTheme={vi.fn()}
-        onVerifyBackendAccount={vi.fn()}
         onSignOut={vi.fn()}
       />,
     )
@@ -155,12 +151,8 @@ describe('NotesWorkspace search', () => {
         user={{ id: 'user-1', email: 'person@example.com' } as User}
         theme="light"
         authError={null}
-        backendAccount={null}
-        backendError={null}
-        checkingBackend={false}
         signOutLoading={false}
         onToggleTheme={vi.fn()}
-        onVerifyBackendAccount={vi.fn()}
         onSignOut={vi.fn()}
       />,
     )

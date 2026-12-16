@@ -2,33 +2,14 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
+import ContactDialog from './ContactDialog'
 import NotesWorkspace from './NotesWorkspace'
-import type { BackendAccount, Theme } from './NotesWorkspace'
+import type { Theme } from './NotesWorkspace'
 
 type AuthMode = 'sign-in' | 'sign-up'
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback
-}
-
-function isBackendAccount(value: unknown): value is BackendAccount {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'id' in value &&
-    typeof value.id === 'string' &&
-    'email' in value &&
-    (typeof value.email === 'string' || value.email === null)
-  )
-}
-
-function responseDetail(value: unknown) {
-  return typeof value === 'object' &&
-    value !== null &&
-    'detail' in value &&
-    typeof value.detail === 'string'
-    ? value.detail
-    : null
 }
 
 function App() {
@@ -43,9 +24,6 @@ function App() {
   const [notice, setNotice] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [initializing, setInitializing] = useState(Boolean(supabase))
-  const [backendAccount, setBackendAccount] = useState<BackendAccount | null>(null)
-  const [backendError, setBackendError] = useState<string | null>(null)
-  const [checkingBackend, setCheckingBackend] = useState(false)
 
   useEffect(() => {
     window.localStorage.setItem('cloudnote-theme', theme)
@@ -127,39 +105,10 @@ function App() {
     try {
       const { error: signOutError } = await supabase.auth.signOut()
       if (signOutError) throw signOutError
-      setBackendAccount(null)
-      setBackendError(null)
     } catch (caughtError) {
       setError(errorMessage(caughtError, 'Could not sign out.'))
     } finally {
       setLoading(false)
-    }
-  }
-
-  async function verifyBackendAccount() {
-    if (!supabase) return
-
-    setCheckingBackend(true)
-    setBackendAccount(null)
-    setBackendError(null)
-    try {
-      const { data, error: sessionError } = await supabase.auth.getSession()
-      if (sessionError) throw sessionError
-      const accessToken = data.session?.access_token
-      if (!accessToken) throw new Error('Sign in before checking the backend.')
-
-      const response = await fetch('/auth/me', {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      })
-      const result: unknown = await response.json()
-      if (!response.ok)
-        throw new Error(responseDetail(result) ?? 'The backend could not verify the account.')
-      if (!isBackendAccount(result)) throw new Error('The backend returned an invalid account.')
-      setBackendAccount(result)
-    } catch (caughtError) {
-      setBackendError(errorMessage(caughtError, 'The backend account check failed.'))
-    } finally {
-      setCheckingBackend(false)
     }
   }
 
@@ -175,12 +124,8 @@ function App() {
         user={user}
         theme={theme}
         authError={error}
-        backendAccount={backendAccount}
-        backendError={backendError}
-        checkingBackend={checkingBackend}
         signOutLoading={loading}
         onToggleTheme={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-        onVerifyBackendAccount={() => void verifyBackendAccount()}
         onSignOut={() => void handleSignOut()}
       />
     )
@@ -343,6 +288,9 @@ function App() {
             <p className="auth-privacy-note">
               <span aria-hidden="true">✦</span> Your notes are private and just for you.
             </p>
+            <div className="auth-contact">
+              <ContactDialog placement="auth" />
+            </div>
           </section>
         )}
       </section>

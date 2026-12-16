@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
+import ContactDialog from './ContactDialog'
 
 export type Theme = 'light' | 'dark'
-export type BackendAccount = { id: string; email: string | null }
 
 type Note = {
   id: string
@@ -24,12 +24,8 @@ type NotesWorkspaceProps = {
   user: User
   theme: Theme
   authError: string | null
-  backendAccount: BackendAccount | null
-  backendError: string | null
-  checkingBackend: boolean
   signOutLoading: boolean
   onToggleTheme: () => void
-  onVerifyBackendAccount: () => void
   onSignOut: () => void
 }
 
@@ -84,12 +80,8 @@ function NotesWorkspace({
   user,
   theme,
   authError,
-  backendAccount,
-  backendError,
-  checkingBackend,
   signOutLoading,
   onToggleTheme,
-  onVerifyBackendAccount,
   onSignOut,
 }: NotesWorkspaceProps) {
   const [notes, setNotes] = useState<Note[]>([])
@@ -483,27 +475,7 @@ function NotesWorkspace({
             {authError && (
               <p className="account-error" role="alert">{authError}</p>
             )}
-            <details className="account-check">
-              <summary>Account check</summary>
-              <div>
-                <button
-                  className="secondary-button"
-                  type="button"
-                  onClick={onVerifyBackendAccount}
-                  disabled={checkingBackend}
-                >
-                  {checkingBackend ? 'Checking…' : 'Test FastAPI account lookup'}
-                </button>
-                {backendAccount && (
-                  <p className="account-result" role="status">
-                    Verified {backendAccount.email} (ID: {backendAccount.id})
-                  </p>
-                )}
-                {backendError && (
-                  <p className="account-error" role="alert">{backendError}</p>
-                )}
-              </div>
-            </details>
+            <ContactDialog placement="sidebar" />
             <button
               className="sign-out-button"
               type="button"

@@ -1,9 +1,8 @@
 # Cloudnote backend
 
-FastAPI validates signed-in Supabase sessions at `GET /auth/me` and provides
-user-scoped note CRUD at `/notes`. The notes endpoints forward the user's
-bearer token and the publishable key to Supabase PostgREST, so the existing
-row-level security policies apply. No service-role key is needed.
+FastAPI provides user-scoped note CRUD at `/notes`. The notes endpoints forward
+the user's bearer token and the publishable key to Supabase PostgREST, so the
+existing row-level security policies apply. No service-role key is needed.
 
 The `public.notes` table must exist with `id`, `user_id`, `title`, and `content`
 columns. Enable row-level security and restrict reads and writes to the
