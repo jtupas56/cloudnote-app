@@ -53,11 +53,12 @@ requests for `/notes` and `/auth` to the FastAPI server at
 
 ## Tests
 
-Run backend tests from `backend` with `uv run pytest -q`, and frontend unit
-tests from `frontend` with `npm test`. Run the Playwright browser smoke test
-with `npm run test:e2e`; install its browser once with
-`npx playwright install chromium`. The E2E smoke test uses placeholder Supabase
-settings and does not sign in or change database data.
+Run backend API integration tests from `backend` with `uv run pytest -q`, and
+frontend unit tests from `frontend` with `npm test`. Run Playwright end-to-end
+tests from `frontend` with `npm run test:e2e`; install its browser once with
+`npx playwright install chromium`. The E2E suite covers the sign-in screen and
+a mocked signed-in note CRUD flow. Its session and API are local test fixtures,
+so it does not require Supabase credentials or change database data.
 
 ## Deployment
 
