@@ -27,7 +27,7 @@ describe('App', () => {
   it('renders the sign-in form and switches to account creation', async () => {
     render(<App />)
 
-    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Sign in to Cloudnote' })).toBeTruthy()
     fireEvent.click(
       within(screen.getByRole('group', { name: 'Authentication mode' })).getByRole(
         'button',

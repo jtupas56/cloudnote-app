@@ -67,7 +67,7 @@ function ContactDialog({ placement }: ContactDialogProps) {
               </svg>
             </span>
             <div>
-              <p className="eyebrow">CONTACT SUPPORT</p>
+              <p className="eyebrow">QUESTIONS &amp; FEEDBACK</p>
               <h2 id="contact-dialog-title">Contact Cloudnote</h2>
             </div>
           </div>
@@ -83,20 +83,20 @@ function ContactDialog({ placement }: ContactDialogProps) {
         {submitted ? (
           <div className="contact-success" role="status">
             <span className="contact-success-icon" aria-hidden="true">✓</span>
-            <h3>Thanks, {contact.name}!</h3>
-            <p>Your message wasn’t sent or saved.</p>
+            <h3>Thank you, {contact.name}.</h3>
+            <p>Your message was not sent or stored.</p>
             <button
               className="contact-submit"
               onClick={closeDialog}
               type="button"
             >
-              Done
+              Close
             </button>
           </div>
         ) : (
           <>
             <p className="contact-description">
-              Have a question or feedback? Send us a quick message.
+              Have a question or suggestion? Share it below.
             </p>
             <form
               className="contact-form"
@@ -136,10 +136,10 @@ function ContactDialog({ placement }: ContactDialogProps) {
                 />
               </label>
               <p className="contact-note">
-                Messages aren’t sent or stored.
+                This demo form does not send or store messages.
               </p>
               <button className="contact-submit" type="submit">
-                Send message <span aria-hidden="true">→</span>
+                Submit <span aria-hidden="true">→</span>
               </button>
             </form>
           </>

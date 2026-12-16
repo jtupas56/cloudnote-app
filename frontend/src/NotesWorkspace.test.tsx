@@ -170,6 +170,54 @@ describe('NotesWorkspace autosave', () => {
   })
 })
 
+describe('Note editor keyboard navigation', () => {
+  beforeEach(() => {
+    getSession.mockResolvedValue({
+      data: { session: { access_token: 'session-token' } },
+      error: null,
+    })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it.each([
+    { scenario: 'creating a note', notes: [] as (typeof note)[] },
+    { scenario: 'editing a note', notes: [note] },
+  ])('moves focus from the title to the content while $scenario', async ({ notes }) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify(notes), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        ),
+      ),
+    )
+
+    render(
+      <NotesWorkspace
+        user={{ id: 'user-1', email: 'person@example.com' } as User}
+        theme="light"
+        authError={null}
+        signOutLoading={false}
+        onToggleTheme={vi.fn()}
+        onSignOut={vi.fn()}
+        onAccountDeleted={vi.fn()}
+      />,
+    )
+
+    const title = await screen.findByRole('textbox', { name: 'Note title' })
+    const content = await screen.findByRole('textbox', { name: 'Note content' })
+    fireEvent.keyDown(title, { key: 'Enter' })
+
+    expect(document.activeElement).toBe(content)
+  })
+})
+
 describe('NotesWorkspace search', () => {
   beforeEach(() => {
     getSession.mockResolvedValue({
@@ -227,9 +275,9 @@ describe('NotesWorkspace search', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Delete account' }))
       const dialog = await screen.findByRole('dialog', { name: 'Delete your account?' })
       expect(
-        within(dialog).getByText(/permanently deletes your account and all your notes/i),
+        within(dialog).getByText(/account and all associated notes will be permanently deleted/i),
       ).toBeTruthy()
-      const confirmationInput = within(dialog).getByLabelText('Type DELETE to confirm')
+      const confirmationInput = within(dialog).getByLabelText('Enter DELETE to confirm')
       const confirmButton = within(dialog).getByRole('button', { name: 'Delete my account' })
       expect((confirmButton as HTMLButtonElement).disabled).toBe(true)
 
@@ -300,6 +348,6 @@ describe('NotesWorkspace search', () => {
     expect(screen.queryByText('A note')).toBeNull()
 
     fireEvent.change(search, { target: { value: 'not found' } })
-    expect(screen.getByText(/No notes match/)).toBeTruthy()
+    expect(screen.getByText(/No results for/)).toBeTruthy()
   })
 })

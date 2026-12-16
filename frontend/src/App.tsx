@@ -88,7 +88,7 @@ function App() {
       const { data, error } = await request
       if (error) throw error
       if (mode === 'sign-up' && !data.session) {
-        setNotice('Check your email for a confirmation link to finish signing up.')
+        setNotice('Check your inbox for a confirmation link to complete registration.')
       }
     } catch (caughtError) {
       setError(errorMessage(caughtError, 'The authentication request could not be completed.'))
@@ -148,9 +148,9 @@ function App() {
             <span>cloudnote</span>
           </a>
           <div className="showcase-copy">
-            <span className="eyebrow">A little more room to think</span>
-            <h1>Your thoughts,<br />beautifully gathered.</h1>
-            <p>A calm, private space for the ideas you want to keep.</p>
+            <span className="eyebrow">YOUR IDEAS, IN ONE PLACE</span>
+            <h1>Capture thoughts.<br />Stay organized.</h1>
+            <p>Keep notes, plans, and reminders together in a private workspace.</p>
           </div>
           <div className="note-preview" aria-hidden="true">
             <div className="preview-topline">
@@ -158,15 +158,15 @@ function App() {
               <span>MONDAY, 9:41 AM</span>
               <span className="preview-menu">•••</span>
             </div>
-            <p className="preview-title">Small things worth remembering</p>
+            <p className="preview-title">Weekly priorities</p>
             <p className="preview-body">
-              Take the long way home.<br />
-              Call Maya about Saturday.<br />
-              Make time for the things that matter.
+              Confirm the project scope.<br />
+              Capture decisions and next steps.<br />
+              Keep key details in one place.
             </p>
             <div className="preview-footer"><span>Personal</span><span>Just now</span></div>
           </div>
-          <p className="showcase-caption">A softer place for your everyday notes.</p>
+          <p className="showcase-caption">A simple workspace for everyday notes.</p>
         </div>
       </section>
 
@@ -196,20 +196,20 @@ function App() {
           </div>
         ) : initializing ? (
           <div className="auth-form-wrap" aria-live="polite">
-            <p className="eyebrow">Just a moment</p>
-            <h2>Getting your notes ready…</h2>
+            <p className="eyebrow">PREPARING YOUR WORKSPACE</p>
+            <h2>Loading your workspace…</h2>
           </div>
         ) : (
           <section className="auth-form-wrap">
             <div className="auth-heading">
-              <p className="eyebrow">{mode === 'sign-in' ? 'Welcome back' : 'Get started'}</p>
+              <p className="eyebrow">{mode === 'sign-in' ? 'ACCOUNT ACCESS' : 'GET STARTED'}</p>
               <h2>
-                {mode === 'sign-in' ? 'Welcome back' : 'Create your account'}
+                {mode === 'sign-in' ? 'Sign in to Cloudnote' : 'Create your account'}
               </h2>
               <p>
                 {mode === 'sign-in'
-                  ? 'Sign in to continue to your notes.'
-                  : 'Get started with your personal notes.'}
+                  ? 'Access your notes and continue where you left off.'
+                  : 'Create your workspace and keep your notes organized.'}
               </p>
               <div
                 className="auth-mode-switch"
@@ -294,7 +294,7 @@ function App() {
                 </button>
             </p>
             <p className="auth-privacy-note">
-              <span aria-hidden="true">✦</span> Your notes are private and just for you.
+              <span aria-hidden="true">✦</span> Your notes are private to your account.
             </p>
             <div className="auth-contact">
               <ContactDialog placement="auth" />

@@ -110,7 +110,7 @@ test('signed-in user can create, edit, reload, and delete a note', async ({ page
   )
 
   await page.getByRole('button', { name: 'Delete E2E verification note' }).click()
-  await expect(page.getByText('No notes yet. Create one to get started.')).toBeVisible()
+  await expect(page.getByText('No notes yet. Create your first note to get started.')).toBeVisible()
   expect(notes).toHaveLength(0)
 })
 
@@ -147,7 +147,7 @@ test('signed-in user can search notes by title and content without case sensitiv
   await expect(page.getByText('Work list', { exact: true })).toHaveCount(0)
 
   await search.fill('nothing matches')
-  await expect(page.getByText(/No notes match/)).toBeVisible()
+  await expect(page.getByText(/No results for/)).toBeVisible()
   await expect(page.getByText('Weekend plans', { exact: true })).toHaveCount(0)
 })
 
@@ -254,11 +254,11 @@ test('user can create an account, sign in, manage notes, and sign out', async ({
   )
 
   await page.getByRole('button', { name: 'Delete Full-flow note' }).click()
-  await expect(page.getByText('No notes yet. Create one to get started.')).toBeVisible()
+  await expect(page.getByText('No notes yet. Create your first note to get started.')).toBeVisible()
   expect(notes).toHaveLength(0)
 
   await page.getByRole('button', { name: 'Sign out' }).click()
-  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sign in to Cloudnote' })).toBeVisible()
   expect(registeredCredentials).toEqual({ email, password })
   expect(signInCount).toBe(1)
   expect(signOutCount).toBe(2)
@@ -289,15 +289,17 @@ test('signed-in user can confirm account deletion and is signed out', async ({ p
   await page.getByRole('button', { name: 'Delete account' }).click()
 
   const dialog = page.getByRole('dialog', { name: 'Delete your account?' })
-  await expect(dialog.getByText(/permanently deletes your account and all your notes/i)).toBeVisible()
+  await expect(
+    dialog.getByText(/account and all associated notes will be permanently deleted/i),
+  ).toBeVisible()
   const confirmButton = dialog.getByRole('button', { name: 'Delete my account' })
   await expect(confirmButton).toBeDisabled()
-  await dialog.getByLabel('Type DELETE to confirm').fill('delete')
+  await dialog.getByLabel('Enter DELETE to confirm').fill('delete')
   await expect(confirmButton).toBeDisabled()
-  await dialog.getByLabel('Type DELETE to confirm').fill('DELETE')
+  await dialog.getByLabel('Enter DELETE to confirm').fill('DELETE')
   await expect(confirmButton).toBeEnabled()
   await confirmButton.click()
 
-  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sign in to Cloudnote' })).toBeVisible()
   expect(accountDeleteCount).toBe(1)
 })

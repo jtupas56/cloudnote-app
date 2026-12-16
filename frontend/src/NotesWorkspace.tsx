@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 import ContactDialog from './ContactDialog'
@@ -111,6 +112,7 @@ function NotesWorkspace({
   const pendingSave = useRef<NoteDraft | null>(null)
   const creatingNote = useRef(false)
   const deleteAccountDialogRef = useRef<HTMLDialogElement>(null)
+  const contentInputRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
     const dialog = deleteAccountDialogRef.current
@@ -384,7 +386,9 @@ function NotesWorkspace({
   async function handleConfirmAccountDeletion() {
     if (deleteAccountConfirmation !== 'DELETE') return
     if (!(await flushCurrentNote())) {
-      setDeleteAccountError('Your latest note changes could not be saved. Try again before deleting.')
+      setDeleteAccountError(
+        "We couldn't save your latest changes. Please try again before deleting your account.",
+      )
       return
     }
 
@@ -410,6 +414,13 @@ function NotesWorkspace({
     } finally {
       setDeletingAccount(false)
     }
+  }
+
+  function handleTitleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+
+    event.preventDefault()
+    contentInputRef.current?.focus()
   }
 
   const selectedNote = notes.find((note) => note.id === selectedNoteId) ?? null
@@ -438,7 +449,7 @@ function NotesWorkspace({
               aria-pressed={theme === 'dark'}
             >
               <span aria-hidden="true">{theme === 'light' ? '☾' : '☀'}</span>
-              <span>{theme === 'light' ? 'Dark' : 'Light'}</span>
+              <span>{theme === 'light' ? 'Dark mode' : 'Light mode'}</span>
             </button>
           </div>
 
@@ -481,10 +492,12 @@ function NotesWorkspace({
               </button>
             </div>
           ) : notes.length === 0 ? (
-            <p className="sidebar-message">No notes yet. Create one to get started.</p>
+            <p className="sidebar-message">
+              No notes yet. Create your first note to get started.
+            </p>
           ) : visibleNotes.length === 0 ? (
             <p className="sidebar-message" role="status">
-              No notes match “{searchQuery.trim()}”.
+              No results for “{searchQuery.trim()}”. Try a different search.
             </p>
           ) : (
             <nav className="notes-list" aria-label="Notes">
@@ -505,7 +518,7 @@ function NotesWorkspace({
                         {note.title || 'Untitled note'}
                       </span>
                       <span className="note-list-excerpt">
-                        {note.content || 'No content'}
+                        {note.content || 'No content yet'}
                       </span>
                     </button>
                     <button
@@ -594,7 +607,7 @@ function NotesWorkspace({
             </button>
           </div>
           <p className="contact-description">
-            This permanently deletes your account and all your notes. This action cannot be undone.
+            Your account and all associated notes will be permanently deleted. This action cannot be undone.
           </p>
           <form
             className="delete-account-form"
@@ -604,7 +617,7 @@ function NotesWorkspace({
             }}
           >
             <label htmlFor="delete-account-confirmation">
-              Type <strong>DELETE</strong> to confirm
+              Enter <strong>DELETE</strong> to confirm
             </label>
             <input
               autoComplete="off"
@@ -612,6 +625,7 @@ function NotesWorkspace({
               className="delete-account-input"
               id="delete-account-confirmation"
               onChange={(event) => setDeleteAccountConfirmation(event.target.value)}
+              placeholder="DELETE"
               spellCheck={false}
               value={deleteAccountConfirmation}
             />
@@ -647,9 +661,9 @@ function NotesWorkspace({
             <span className={`save-indicator save-${saveStatus}`} role="status">
               <span aria-hidden="true" />
               {saveStatus === 'pending'
-                ? 'Saving soon'
+                ? 'Unsaved changes'
                 : saveStatus === 'saving'
-                  ? 'Saving changes'
+                  ? 'Saving…'
                   : saveStatus === 'error'
                     ? 'Could not save'
                     : 'All changes saved'}
@@ -671,6 +685,7 @@ function NotesWorkspace({
                   aria-label="Note title"
                   className="note-title-input"
                   maxLength={200}
+                  onKeyDown={handleTitleKeyDown}
                   onChange={(event) => {
                     const nextTitle = event.target.value
                     setTitle(nextTitle)
@@ -686,6 +701,7 @@ function NotesWorkspace({
                   aria-label="Note content"
                   className="note-content-input"
                   maxLength={100_000}
+                  ref={contentInputRef}
                   onChange={(event) => {
                     const nextContent = event.target.value
                     setContent(nextContent)
@@ -693,7 +709,7 @@ function NotesWorkspace({
                       void createNote(title, nextContent)
                     }
                   }}
-                  placeholder="Start writing…"
+                  placeholder="Start writing your note…"
                   rows={16}
                   disabled={savingNote}
                   value={content}
@@ -711,6 +727,7 @@ function NotesWorkspace({
                   aria-label="Note title"
                   className="note-title-input"
                   maxLength={200}
+                  onKeyDown={handleTitleKeyDown}
                   onChange={(event) => {
                     const nextTitle = event.target.value
                     setDraftTitle(nextTitle)
@@ -723,12 +740,13 @@ function NotesWorkspace({
                   aria-label="Note content"
                   className="note-content-input"
                   maxLength={100_000}
+                  ref={contentInputRef}
                   onChange={(event) => {
                     const nextContent = event.target.value
                     setDraftContent(nextContent)
                     scheduleAutoSave(selectedNote.id, draftTitle, nextContent)
                   }}
-                  placeholder="Start writing…"
+                  placeholder="Start writing your note…"
                   rows={16}
                   value={draftContent}
                 />

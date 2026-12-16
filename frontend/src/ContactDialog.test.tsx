@@ -26,12 +26,12 @@ describe('ContactDialog submission', () => {
     fireEvent.change(screen.getByLabelText('Message'), {
       target: { value: 'A quick test message.' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
 
-    expect(screen.getByRole('status').textContent).toContain('Thanks, Alex Example!')
-    expect(screen.getByText('Your message wasn’t sent or saved.')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toContain('Thank you, Alex Example.')
+    expect(screen.getByText('Your message was not sent or stored.')).toBeTruthy()
     expect(screen.queryByRole('textbox', { name: 'Message' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog', { name: 'Contact Cloudnote' })).toBeNull()
   })
 })
