@@ -12,6 +12,14 @@ type Note = {
   content: string
 }
 
+type NoteDraft = {
+  id: string
+  title: string
+  content: string
+}
+
+const AUTO_SAVE_DELAY_MS = 300
+
 type NotesWorkspaceProps = {
   user: User
   theme: Theme
@@ -85,6 +93,7 @@ function NotesWorkspace({
   onSignOut,
 }: NotesWorkspaceProps) {
   const [notes, setNotes] = useState<Note[]>([])
+  const [searchQuery, setSearchQuery] = useState('')
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null)
   const [isCreating, setIsCreating] = useState(false)
   const [title, setTitle] = useState('')
@@ -101,6 +110,7 @@ function NotesWorkspace({
   const [reloadCount, setReloadCount] = useState(0)
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const savePromise = useRef<Promise<boolean> | null>(null)
+  const pendingSave = useRef<NoteDraft | null>(null)
   const creatingNote = useRef(false)
 
   useEffect(() => {
@@ -203,48 +213,55 @@ function NotesWorkspace({
   }
 
   async function persistNote(noteId: string, nextTitle: string, nextContent: string) {
+    pendingSave.current = { id: noteId, title: nextTitle, content: nextContent }
     if (savePromise.current) return savePromise.current
 
     const request = (async () => {
       setUpdatingNote(true)
       setSaveStatus('saving')
       setActionError(null)
+      let saved = true
 
-      try {
-        const token = await getAccessToken()
-        const response = await fetch(`/notes/${encodeURIComponent(noteId)}`, {
-          method: 'PUT',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ title: nextTitle, content: nextContent }),
-        })
-        if (!response.ok) {
-          throw new Error(await responseError(response, 'Could not save your changes.'))
+      while (pendingSave.current && !autoSaveTimer.current) {
+        const draft = pendingSave.current
+        pendingSave.current = null
+
+        try {
+          const token = await getAccessToken()
+          const response = await fetch(`/notes/${encodeURIComponent(draft.id)}`, {
+            method: 'PUT',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ title: draft.title, content: draft.content }),
+          })
+          if (!response.ok) {
+            throw new Error(await responseError(response, 'Could not save your changes.'))
+          }
+
+          const result: unknown = await response.json()
+          if (!isNote(result)) throw new Error('The backend returned an invalid note.')
+
+          setNotes((current) =>
+            current.map((note) => (note.id === result.id ? result : note)),
+          )
+        } catch (error) {
+          setActionError(
+            error instanceof Error ? error.message : 'Could not save your changes.',
+          )
+          pendingSave.current = null
+          setSaveStatus('error')
+          saved = false
+          break
         }
-
-        const result: unknown = await response.json()
-        if (!isNote(result)) throw new Error('The backend returned an invalid note.')
-
-        setNotes((current) =>
-          current.map((note) => (note.id === result.id ? result : note)),
-        )
-        if (selectedNoteId === noteId) {
-          setDraftTitle(result.title)
-          setDraftContent(result.content)
-          setSaveStatus('saved')
-        }
-        return true
-      } catch (error) {
-        setActionError(
-          error instanceof Error ? error.message : 'Could not save your changes.',
-        )
-        if (selectedNoteId === noteId) setSaveStatus('error')
-        return false
-      } finally {
-        setUpdatingNote(false)
       }
+
+      setUpdatingNote(false)
+      if (saved && !autoSaveTimer.current && !pendingSave.current) {
+        setSaveStatus('saved')
+      }
+      return saved
     })()
 
     savePromise.current = request
@@ -255,32 +272,31 @@ function NotesWorkspace({
 
   function scheduleAutoSave(noteId: string, nextTitle: string, nextContent: string) {
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current)
+    pendingSave.current = { id: noteId, title: nextTitle, content: nextContent }
     setSaveStatus('pending')
     setActionError(null)
     autoSaveTimer.current = setTimeout(() => {
       autoSaveTimer.current = null
       void persistNote(noteId, nextTitle, nextContent)
-    }, 700)
+    }, AUTO_SAVE_DELAY_MS)
   }
 
   async function flushCurrentNote() {
     const selectedNote = notes.find((note) => note.id === selectedNoteId)
     if (!selectedNote || isCreating) return true
-    if (savePromise.current) return savePromise.current
 
     if (autoSaveTimer.current) {
       clearTimeout(autoSaveTimer.current)
       autoSaveTimer.current = null
     }
 
-    if (
-      draftTitle === selectedNote.title &&
-      draftContent === selectedNote.content
-    ) {
-      return true
+    const hasDraftChanges =
+      draftTitle !== selectedNote.title || draftContent !== selectedNote.content
+    if (hasDraftChanges) {
+      return persistNote(selectedNote.id, draftTitle, draftContent)
     }
 
-    return persistNote(selectedNote.id, draftTitle, draftContent)
+    return savePromise.current ?? true
   }
 
   async function handleStartNewNote() {
@@ -304,10 +320,10 @@ function NotesWorkspace({
 
   async function handleDeleteNote(note: Note) {
     setActionError(null)
-    if (savePromise.current && !(await savePromise.current)) return
-    if (note.id === selectedNoteId && autoSaveTimer.current) {
-      clearTimeout(autoSaveTimer.current)
-      autoSaveTimer.current = null
+    if (note.id === selectedNoteId) {
+      if (!(await flushCurrentNote())) return
+    } else if (savePromise.current && !(await savePromise.current)) {
+      return
     }
     setDeletingNoteId(note.id)
 
@@ -346,48 +362,67 @@ function NotesWorkspace({
   }
 
   const selectedNote = notes.find((note) => note.id === selectedNoteId) ?? null
+  const normalizedSearch = searchQuery.trim().toLowerCase()
+  const visibleNotes = normalizedSearch
+    ? notes.filter(
+        (note) =>
+          note.title.toLowerCase().includes(normalizedSearch) ||
+          note.content.toLowerCase().includes(normalizedSearch),
+      )
+    : notes
 
   return (
-    <main className="container-fluid min-vh-100 bg-2" data-bs-theme={theme}>
-      <div className="row min-vh-100">
-        <aside className="col-12 md:col-3 border-end p-3 d-flex flex-column">
-          <div className="mb-4 d-flex align-items-center justify-content-between">
-            <div>
-              <p className="mb-0 fs-5 fw-bold">Cloudnote</p>
-              <p className="mb-0 small fg-secondary">Your notes</p>
-            </div>
+    <main className="workspace-shell" data-bs-theme={theme}>
+        <aside className="workspace-sidebar">
+          <div className="workspace-brand-row">
+            <a className="brand-lockup" href="/" aria-label="Cloudnote home">
+              <span className="brand-mark" aria-hidden="true">c</span>
+              <span>cloudnote</span>
+            </a>
             <button
-              className="btn btn-outline theme-secondary btn-sm rounded-pill"
+              className="theme-toggle"
               type="button"
               onClick={onToggleTheme}
               aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
               aria-pressed={theme === 'dark'}
             >
               <span aria-hidden="true">{theme === 'light' ? '☾' : '☀'}</span>
-              {' '}
-              {theme === 'light' ? 'Dark' : 'Light'}
+              <span>{theme === 'light' ? 'Dark' : 'Light'}</span>
             </button>
           </div>
 
           <button
-            className="btn btn-solid theme-primary w-100 mb-4"
+            className="new-note-button"
             type="button"
             disabled={loadingNotes || savingNote || updatingNote || deletingNoteId !== null}
             onClick={() => void handleStartNewNote()}
           >
-            + New note
+            <span aria-hidden="true">+</span> New note
           </button>
 
-          <p className="mb-2 small fw-semibold text-uppercase fg-secondary">
-            Notes <span className="ms-1">({notes.length})</span>
-          </p>
+          {!loadingNotes && !loadError && notes.length > 0 && (
+            <div className="note-search">
+              <input
+                aria-label="Search notes"
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search notes"
+                type="search"
+                value={searchQuery}
+              />
+            </div>
+          )}
+
+          <div className="notes-list-heading">
+            <span>Your notes</span>
+            <span className="notes-count">{notes.length}</span>
+          </div>
           {loadingNotes ? (
-            <p className="small fg-secondary" role="status">Loading notes…</p>
+            <p className="sidebar-message" role="status">Loading notes…</p>
           ) : loadError ? (
-            <div>
-              <p className="small fg-danger" role="alert">{loadError}</p>
+            <div className="sidebar-error">
+              <p role="alert">{loadError}</p>
               <button
-                className="btn btn-outline theme-secondary btn-sm"
+                className="secondary-button"
                 type="button"
                 onClick={() => setReloadCount((count) => count + 1)}
               >
@@ -395,31 +430,35 @@ function NotesWorkspace({
               </button>
             </div>
           ) : notes.length === 0 ? (
-            <p className="small fg-secondary">No notes yet.</p>
+            <p className="sidebar-message">No notes yet. Create one to get started.</p>
+          ) : visibleNotes.length === 0 ? (
+            <p className="sidebar-message" role="status">
+              No notes match “{searchQuery.trim()}”.
+            </p>
           ) : (
-            <nav className="overflow-y-auto" aria-label="Notes">
-              <ul className="list-unstyled d-grid gap-2">
-                {notes.map((note) => (
+            <nav className="notes-list" aria-label="Notes">
+              <ul>
+                {visibleNotes.map((note) => (
                   <li
-                    className={`d-flex align-items-center rounded-3 ${selectedNoteId === note.id && !isCreating ? 'bg-3' : ''}`}
+                    className={selectedNoteId === note.id && !isCreating ? 'selected' : ''}
                     key={note.id}
                   >
                     <button
-                      className="btn btn-text text-start flex-grow-1 text-truncate"
+                      className="note-list-item"
                       type="button"
                       onClick={() => void handleSelectNote(note)}
                       disabled={updatingNote || deletingNoteId !== null}
                       aria-pressed={selectedNoteId === note.id && !isCreating}
                     >
-                      <span className="d-block fw-semibold text-truncate">
+                      <span className="note-list-title">
                         {note.title || 'Untitled note'}
                       </span>
-                      <span className="d-block small fg-secondary text-truncate">
+                      <span className="note-list-excerpt">
                         {note.content || 'No content'}
                       </span>
                     </button>
                     <button
-                      className="btn btn-text theme-danger btn-sm"
+                      className="delete-note-button"
                       type="button"
                       onClick={() => void handleDeleteNote(note)}
                       disabled={deletingNoteId !== null || updatingNote}
@@ -434,16 +473,21 @@ function NotesWorkspace({
             </nav>
           )}
 
-          <div className="mt-auto pt-3 border-top">
-            <p className="mb-2 small text-break">{user.email}</p>
+          <div className="account-footer">
+            <div className="account-identity">
+              <span className="account-avatar" aria-hidden="true">
+                {(user.email?.[0] ?? 'U').toUpperCase()}
+              </span>
+              <span className="account-email">{user.email}</span>
+            </div>
             {authError && (
-              <p className="small fg-danger" role="alert">{authError}</p>
+              <p className="account-error" role="alert">{authError}</p>
             )}
-            <details className="mb-2 small">
-              <summary className="fg-secondary">Account check</summary>
-              <div className="mt-2">
+            <details className="account-check">
+              <summary>Account check</summary>
+              <div>
                 <button
-                  className="btn btn-outline theme-secondary btn-sm"
+                  className="secondary-button"
                   type="button"
                   onClick={onVerifyBackendAccount}
                   disabled={checkingBackend}
@@ -451,17 +495,17 @@ function NotesWorkspace({
                   {checkingBackend ? 'Checking…' : 'Test FastAPI account lookup'}
                 </button>
                 {backendAccount && (
-                  <p className="mt-2 mb-0 text-break" role="status">
+                  <p className="account-result" role="status">
                     Verified {backendAccount.email} (ID: {backendAccount.id})
                   </p>
                 )}
                 {backendError && (
-                  <p className="mt-2 mb-0 fg-danger" role="alert">{backendError}</p>
+                  <p className="account-error" role="alert">{backendError}</p>
                 )}
               </div>
             </details>
             <button
-              className="btn btn-outline theme-secondary btn-sm w-100"
+              className="sign-out-button"
               type="button"
               onClick={() => void handleSignOut()}
               disabled={signOutLoading || updatingNote}
@@ -471,21 +515,38 @@ function NotesWorkspace({
           </div>
         </aside>
 
-        <section className="col-12 md:col-9 p-4 md:p-5 min-vh-100">
-          <div className="d-flex flex-column h-100">
+        <section className="editor-area">
+          <div className="editor-topbar">
+            <div>
+              <p className="editor-kicker">PERSONAL SPACE</p>
+              <p className="editor-page-title">Your workspace</p>
+            </div>
+            <span className={`save-indicator save-${saveStatus}`} role="status">
+              <span aria-hidden="true" />
+              {saveStatus === 'pending'
+                ? 'Saving soon'
+                : saveStatus === 'saving'
+                  ? 'Saving changes'
+                  : saveStatus === 'error'
+                    ? 'Could not save'
+                    : 'All changes saved'}
+            </span>
+          </div>
+          <div className="editor-content">
             {actionError && (
-              <div className="alert theme-danger" role="alert">
+              <div className="alert theme-danger editor-alert" role="alert">
                 {actionError}
               </div>
             )}
             {loadingNotes ? (
-              <p className="fg-secondary" role="status">Loading your notes…</p>
+              <p className="editor-loading" role="status">Loading your notes…</p>
             ) : isCreating || !selectedNote ? (
-              <div className="d-flex flex-column">
+              <div className="note-editor">
+                <span className="editor-kicker">NEW NOTE</span>
                 <input
                   autoFocus
                   aria-label="Note title"
-                  className="form-control border-0 shadow-none bg-transparent px-0 fs-2 fw-bold mb-3"
+                  className="note-title-input"
                   maxLength={200}
                   onChange={(event) => {
                     const nextTitle = event.target.value
@@ -500,7 +561,7 @@ function NotesWorkspace({
                 />
                 <textarea
                   aria-label="Note content"
-                  className="form-control border-0 shadow-none bg-transparent px-0 flex-grow-1"
+                  className="note-content-input"
                   maxLength={100_000}
                   onChange={(event) => {
                     const nextContent = event.target.value
@@ -511,21 +572,21 @@ function NotesWorkspace({
                   }}
                   placeholder="Start writing…"
                   rows={16}
-                  style={{ minHeight: '60vh', resize: 'none' }}
                   disabled={savingNote}
                   value={content}
                 />
                 {savingNote && (
-                  <p className="mt-3 small fg-secondary" role="status">
+                  <p className="creating-indicator" role="status">
                     Creating note…
                   </p>
                 )}
               </div>
             ) : (
-              <div className="d-flex flex-column">
+              <div className="note-editor">
+                <span className="editor-kicker">NOTE</span>
                 <input
                   aria-label="Note title"
-                  className="form-control border-0 shadow-none bg-transparent px-0 fs-2 fw-bold mb-3"
+                  className="note-title-input"
                   maxLength={200}
                   onChange={(event) => {
                     const nextTitle = event.target.value
@@ -533,12 +594,11 @@ function NotesWorkspace({
                     scheduleAutoSave(selectedNote.id, nextTitle, draftContent)
                   }}
                   placeholder="Untitled note"
-                  disabled={updatingNote}
                   value={draftTitle}
                 />
                 <textarea
                   aria-label="Note content"
-                  className="form-control border-0 shadow-none bg-transparent px-0 flex-grow-1"
+                  className="note-content-input"
                   maxLength={100_000}
                   onChange={(event) => {
                     const nextContent = event.target.value
@@ -547,23 +607,12 @@ function NotesWorkspace({
                   }}
                   placeholder="Start writing…"
                   rows={16}
-                  style={{ minHeight: '60vh', resize: 'none' }}
-                  disabled={updatingNote}
                   value={draftContent}
                 />
-                <div className="mt-3 d-flex align-items-center gap-3">
-                  <span className="small fg-secondary" role="status">
-                    {saveStatus === 'pending'
-                      ? 'Saving soon…'
-                      : saveStatus === 'saving'
-                        ? 'Saving…'
-                        : saveStatus === 'error'
-                          ? 'Could not save'
-                          : 'Saved'}
-                  </span>
+                <div className="editor-actions">
                   {saveStatus === 'error' && (
                     <button
-                      className="btn btn-outline theme-secondary btn-sm"
+                      className="secondary-button"
                       type="button"
                       onClick={() =>
                         scheduleAutoSave(selectedNote.id, draftTitle, draftContent)
@@ -577,7 +626,6 @@ function NotesWorkspace({
             )}
           </div>
         </section>
-      </div>
     </main>
   )
 }

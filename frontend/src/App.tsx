@@ -49,6 +49,9 @@ function App() {
 
   useEffect(() => {
     window.localStorage.setItem('cloudnote-theme', theme)
+    document.documentElement.setAttribute('data-bs-theme', theme)
+    document.documentElement.style.colorScheme = theme
+    document.body.dataset.bsTheme = theme
   }, [theme])
 
   useEffect(() => {
@@ -184,57 +187,84 @@ function App() {
   }
 
   return (
-    <main
-      className="container-fluid d-flex min-vh-100 align-items-center justify-content-center bg-2 py-4"
-      data-bs-theme={theme}
-    >
-      <div className="w-100 px-3" style={{ maxWidth: '26rem' }}>
-        <header className="mb-4 d-flex align-items-center justify-content-between">
-          <div>
-            <p className="mb-0 fs-5 fw-bold">Cloudnote</p>
-            <p className="mb-0 small fg-secondary">A quieter place for your thoughts</p>
+    <main className="auth-page" data-bs-theme={theme}>
+      <section className="auth-showcase" aria-label="About Cloudnote">
+        <div className="auth-showcase-inner">
+          <a className="brand-lockup" href="/" aria-label="Cloudnote home">
+            <span className="brand-mark" aria-hidden="true">c</span>
+            <span>cloudnote</span>
+          </a>
+          <div className="showcase-copy">
+            <span className="eyebrow">A little more room to think</span>
+            <h1>Your thoughts,<br />beautifully gathered.</h1>
+            <p>A calm, private space for the ideas you want to keep.</p>
           </div>
+          <div className="note-preview" aria-hidden="true">
+            <div className="preview-topline">
+              <span className="preview-dot" />
+              <span>MONDAY, 9:41 AM</span>
+              <span className="preview-menu">•••</span>
+            </div>
+            <p className="preview-title">Small things worth remembering</p>
+            <p className="preview-body">
+              Take the long way home.<br />
+              Call Maya about Saturday.<br />
+              Make time for the things that matter.
+            </p>
+            <div className="preview-footer"><span>Personal</span><span>Just now</span></div>
+          </div>
+          <p className="showcase-caption">A softer place for your everyday notes.</p>
+        </div>
+      </section>
+
+      <section className="auth-content">
+        <header className="auth-topbar">
+          <a className="brand-lockup mobile-brand" href="/" aria-label="Cloudnote home">
+            <span className="brand-mark" aria-hidden="true">c</span>
+            <span>cloudnote</span>
+          </a>
           <button
-            className="btn btn-outline theme-secondary btn-sm rounded-pill"
+            className="theme-toggle"
             type="button"
             onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
             aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
             aria-pressed={theme === 'dark'}
           >
             <span aria-hidden="true">{theme === 'light' ? '☾' : '☀'}</span>
-            {' '}
-            {theme === 'light' ? 'Dark' : 'Light'}
+            <span>{theme === 'light' ? 'Dark' : 'Light'} mode</span>
           </button>
         </header>
 
         {!supabase ? (
-          <div className="alert theme-danger" role="alert">
+          <div className="alert theme-danger auth-alert" role="alert">
             Supabase is not configured. Add VITE_SUPABASE_URL and
             VITE_SUPABASE_PUBLISHABLE_KEY to frontend/.env.local, then restart
             the frontend.
           </div>
         ) : initializing ? (
-          <div className="card border-0 rounded-4 shadow" aria-live="polite">
-            <div className="card-body p-4">Loading your account…</div>
+          <div className="auth-form-wrap" aria-live="polite">
+            <p className="eyebrow">Just a moment</p>
+            <h2>Getting your notes ready…</h2>
           </div>
         ) : (
-          <section className="card border-0 rounded-4 shadow">
-            <div className="card-body p-4">
-              <h1 className="h3 mb-2 fw-bold">
+          <section className="auth-form-wrap">
+            <div className="auth-heading">
+              <p className="eyebrow">{mode === 'sign-in' ? 'Welcome back' : 'Get started'}</p>
+              <h2>
                 {mode === 'sign-in' ? 'Welcome back' : 'Create your account'}
-              </h1>
-              <p className="mb-4 fg-secondary">
+              </h2>
+              <p>
                 {mode === 'sign-in'
                   ? 'Sign in to continue to your notes.'
                   : 'Get started with your personal notes.'}
               </p>
               <div
-                className="btn-group w-100"
+                className="auth-mode-switch"
                 role="group"
                 aria-label="Authentication mode"
               >
                 <button
-                  className={`btn ${mode === 'sign-in' ? 'btn-solid theme-primary' : 'btn-outline theme-primary'}`}
+                  className={mode === 'sign-in' ? 'active' : ''}
                   type="button"
                   onClick={() => changeMode('sign-in')}
                   aria-pressed={mode === 'sign-in'}
@@ -242,7 +272,7 @@ function App() {
                   Sign in
                 </button>
                 <button
-                  className={`btn ${mode === 'sign-up' ? 'btn-solid theme-primary' : 'btn-outline theme-primary'}`}
+                  className={mode === 'sign-up' ? 'active' : ''}
                   type="button"
                   onClick={() => changeMode('sign-up')}
                   aria-pressed={mode === 'sign-up'}
@@ -250,72 +280,58 @@ function App() {
                   Create account
                 </button>
               </div>
+            </div>
 
-              <form className="mt-4" onSubmit={(event) => void handleSubmit(event)}>
-                <div className="mb-3">
-                  <label className="form-label fw-semibold" htmlFor="email">
-                    Email
-                  </label>
-                  <input
-                    autoComplete="email"
-                    className="form-control"
-                    id="email"
-                    name="email"
-                    onChange={(event) => setEmail(event.target.value)}
-                    required
-                    type="email"
-                    value={email}
-                  />
-                </div>
+            <form className="auth-form" onSubmit={(event) => void handleSubmit(event)}>
+              <div className="auth-field">
+                <label htmlFor="email">Email address</label>
+                <input
+                  autoComplete="email"
+                  className="form-control"
+                  id="email"
+                  name="email"
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="you@example.com"
+                  required
+                  type="email"
+                  value={email}
+                />
+              </div>
 
-                <div className="mb-3">
-                  <label className="form-label fw-semibold" htmlFor="password">
-                    Password
-                  </label>
-                  <input
-                    autoComplete={
-                      mode === 'sign-up' ? 'new-password' : 'current-password'
-                    }
-                    className="form-control"
-                    id="password"
-                    name="password"
-                    onChange={(event) => setPassword(event.target.value)}
-                    required
-                    type="password"
-                    value={password}
-                  />
-                </div>
+              <div className="auth-field">
+                <label htmlFor="password">Password</label>
+                <input
+                  autoComplete={mode === 'sign-up' ? 'new-password' : 'current-password'}
+                  className="form-control"
+                  id="password"
+                  name="password"
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="Enter your password"
+                  required
+                  type="password"
+                  value={password}
+                />
+              </div>
 
-                {error && (
-                  <div className="alert theme-danger" role="alert">
-                    {error}
-                  </div>
-                )}
-                {notice && (
-                  <div className="alert theme-success" role="status">
-                    {notice}
-                  </div>
-                )}
+              {error && <div className="alert theme-danger" role="alert">{error}</div>}
+              {notice && <div className="alert theme-success" role="status">{notice}</div>}
 
-                <button
-                  className="btn btn-solid theme-primary w-100"
-                  type="submit"
-                  disabled={loading}
-                >
-                  {loading
-                    ? 'Please wait…'
-                    : mode === 'sign-up'
-                      ? 'Create account'
-                      : 'Sign in'}
-                </button>
-              </form>
+              <button className="auth-submit" type="submit" disabled={loading}>
+                {loading
+                  ? 'Please wait…'
+                  : mode === 'sign-up'
+                    ? 'Create account'
+                    : 'Sign in'}
+                {!loading && <span aria-hidden="true">→</span>}
+              </button>
+            </form>
 
-              <p className="mb-0 mt-4 text-center fg-secondary">
+            <p className="auth-switch-prompt">
                 {mode === 'sign-in'
                   ? 'New to Cloudnote?'
                   : 'Already have an account?'}{' '}
                 <button
-                  className="btn btn-text theme-primary p-0 fw-semibold text-decoration-none"
+                  className="auth-link"
                   type="button"
                   onClick={() =>
                     changeMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')
@@ -323,11 +339,13 @@ function App() {
                 >
                   {mode === 'sign-in' ? 'Create an account' : 'Sign in'}
                 </button>
-              </p>
-            </div>
+            </p>
+            <p className="auth-privacy-note">
+              <span aria-hidden="true">✦</span> Your notes are private and just for you.
+            </p>
           </section>
         )}
-      </div>
+      </section>
     </main>
   )
 }

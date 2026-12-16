@@ -41,6 +41,7 @@ describe('App', () => {
   })
 
   it('toggles the color theme', async () => {
+    window.localStorage.removeItem('cloudnote-theme')
     render(<App />)
 
     const toggle = await screen.findByRole('button', {
@@ -51,5 +52,8 @@ describe('App', () => {
     expect(
       screen.getByRole('button', { name: 'Switch to light mode' }).getAttribute('aria-pressed'),
     ).toBe('true')
+    expect(document.documentElement.getAttribute('data-bs-theme')).toBe('dark')
+    expect(document.documentElement.style.colorScheme).toBe('dark')
+    expect(window.localStorage.getItem('cloudnote-theme')).toBe('dark')
   })
 })
